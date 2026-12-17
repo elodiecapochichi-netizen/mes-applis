@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2b1630">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Suivi alcool</title>
+<meta name="description" content="Journal quotidien de consommation d'alcool. Chaque jour on indique si on a bu ou non, puis la quantité de vin blanc, vin rouge, cocktail, rhum ou autre boisson précisée. Les données peuvent être exportées en JSON ou CSV. Des compteurs montrent les jours suivis, les jours sans et avec alcool, la série en cours, un calendrier coloré et les volumes par semaine et par mois.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#140c17);--ink:light-dark(#1b1220,#f3ecf6);--mute:light-dark(#6c5f73,#b3a6ba);--line:light-dark(#e7dfeb,#33263a);--card:light-dark(#faf7fb,#1d1422);--hero:#2b1630;--heroInk:#fbf4fd;--lilac:light-dark(#e9ddf2,#3b2645);--no:#2fb38a;--yes:#ff6b5b;--none:light-dark(#ece6ef,#2a2030)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;background:var(--lilac);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--yes);outline-offset:2px}
+input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg)}
+header{background:var(--hero);color:var(--heroInk);padding:calc(20px + env(safe-area-inset-top)) 16px 28px}
+.login{position:fixed;inset:0;background:var(--hero);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;z-index:9}
+.login.show{display:flex}
+.login button{background:#fff;color:#2b1630;font-size:17px;padding:0 22px}
+.acct{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.w{max-width:1000px;margin:0 auto}
+h1{font-size:clamp(28px,6vw,44px);line-height:1.05;margin:0 0 4px;font-weight:800}
+h2{font-size:22px;margin:0 0 12px}
+.sub{opacity:.8;margin:0 0 20px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.st{background:rgba(255,255,255,.08);border-radius:16px;padding:14px}
+.st b{display:block;font-size:clamp(32px,8vw,52px);line-height:1;font-weight:800}
+.st span{font-size:14px;opacity:.85}
+.st.no b{color:#6fe3bd}.st.yes b{color:#ff9488}
+.bar3{display:flex;height:10px;border-radius:6px;overflow:hidden;margin-top:14px;background:rgba(255,255,255,.12)}
+.bar3 i{display:block;height:100%}
+.leg{font-size:13px;opacity:.8;margin-top:6px}
+main{padding:20px 16px 48px}
+section{margin-bottom:28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.dayhead{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;margin-bottom:14px}
+.dayhead h2{margin:0}
+.nav{display:flex;gap:6px;align-items:center}
+.nav button{padding:0 12px;background:var(--bg);border:1px solid var(--line)}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.choice button{min-height:64px;font-size:18px;background:var(--bg);border:2px solid var(--line)}
+.choice button.on.n{background:var(--no);border-color:var(--no);color:#fff}
+.choice button.on.y{background:var(--yes);border-color:var(--yes);color:#fff}
+.drinks{margin-top:16px;display:none}
+.drinks.show{display:block}
+.hint{margin:0 0 10px;color:var(--mute);font-size:14px}
+.opts{display:grid;gap:8px}
+.opt,.other{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 10px 10px 14px}
+.opt.on{border-color:var(--yes);box-shadow:inset 4px 0 0 var(--yes)}
+.opt small,.sv{color:var(--mute);font-size:13px;display:block}
+.step{display:flex;align-items:center;gap:4px}
+.step button{width:44px;padding:0;font-size:22px;background:var(--lilac)}
+.opt select{min-width:8.5em}
+.other{grid-template-columns:1fr;margin-top:8px}
+.oh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.saved{font-size:13px;color:var(--mute);min-height:1.5em;margin-top:4px}
+.exp{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.types{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.types button{background:var(--bg);border:1px solid var(--line);font-weight:600}
+.types button.on{background:var(--hero);color:#fff;border-color:var(--hero)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:end}
+.form label{font-size:13px;color:var(--mute);display:grid;gap:4px}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.presets button{min-height:36px;padding:0 10px;font-size:14px;background:var(--bg);border:1px solid var(--line);font-weight:400}
+.add{background:var(--yes);color:#fff;margin-top:10px;width:100%}
+ul.list{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px}
+ul.list li{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 12px}
+ul.list li div{flex:1}
+ul.list small{color:var(--mute)}
+ul.list button{min-height:40px;padding:0 12px;background:transparent;color:var(--mute)}
+.daytot{margin-top:10px;font-weight:600}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.cal .h{font-size:12px;color:var(--mute);text-align:center}
+.cal button{min-height:40px;padding:0;border-radius:9px;background:var(--none);font-size:13px;font-weight:600}
+.cal button.n{background:var(--no);color:#fff}.cal button.y{background:var(--yes);color:#fff}
+.cal button.out{opacity:.25;pointer-events:none}
+.cal button.sel{outline:3px solid var(--ink);outline-offset:1px}
+.calnav{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.calnav button{background:var(--bg);border:1px solid var(--line)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.kv div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px}
+.kv b{display:block;font-size:24px;line-height:1.1}
+.kv span{font-size:13px;color:var(--mute)}
+.rows{display:grid;gap:6px}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:14px}
+.row .t{height:12px;border-radius:6px;background:var(--none);overflow:hidden}
+.row .t i{display:block;height:100%;background:var(--yes)}
+.row .v{text-align:right;color:var(--mute)}
+.seg{display:flex;gap:6px;margin-bottom:12px}
+.seg button{background:var(--bg);border:1px solid var(--line);min-height:38px}
+.seg button.on{background:var(--hero);color:#fff}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+.msg{background:var(--lilac);border-radius:12px;padding:12px 14px;margin-bottom:16px;display:none}
+.msg.show{display:block}
+.set{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.set label{font-size:13px;color:var(--mute);display:grid;gap:4px}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:no-preference){button{transition:background .15s}}
+</style>
+</head>
+<body>
+<div class="login" id="login"><h1>Suivi alcool</h1><p>Connecte-toi avec ton compte Google pour retrouver tes données sur ton téléphone et ton ordi.</p><button id="loginBtn">Se connecter avec Google</button></div>
+<header><div class="w">
+  <h1>Suivi alcool</h1>
+  <p class="sub" id="since">Chargement de tes données…</p>
+  <div class="stats">
+    <div class="st"><b id="sDays">–</b><span>jours depuis le début</span></div>
+    <div class="st no"><b id="sNo">–</b><span>jours sans alcool</span></div>
+    <div class="st yes"><b id="sYes">–</b><span>jours avec alcool</span></div>
+    <div class="st"><b id="sStreak">–</b><span id="sStreakL">jours sans alcool d'affilée</span></div>
+  </div>
+  <div class="bar3"><i id="bNo" style="background:#2fb38a;width:0"></i><i id="bYes" style="background:#ff6b5b;width:0"></i></div>
+  <div class="leg" id="leg"></div>
+</div></header>
+
+<main class="w">
+  <div class="msg" id="msg"></div>
+
+  <section class="card" id="day">
+    <div class="dayhead">
+      <h2 id="dayTitle">Aujourd'hui</h2>
+      <div class="nav">
+        <button id="prev" aria-label="Jour précédent">‹</button>
+        <input type="date" id="dateIn" aria-label="Choisir le jour">
+        <button id="next" aria-label="Jour suivant">›</button>
+      </div>
+    </div>
+    <div class="choice">
+      <button class="n" id="btnNo">Je n'ai pas bu</button>
+      <button class="y" id="btnYes">J'ai bu</button>
+    </div>
+    <div class="drinks" id="drinks">
+      <p class="hint">Indique ce que tu as bu. C'est enregistré automatiquement.</p>
+      <div class="opts" id="opts"></div>
+      <div class="other">
+        <div class="oh"><b>Autre</b><span class="sv" id="oSv"></span></div>
+        <div class="form">
+          <label>Précise ce que c'était<input id="oDetail" placeholder="ex. bière, cidre, whisky…" maxlength="60"></label>
+          <label>Quantité (cl)<input id="oCl" type="number" inputmode="decimal" min="0" step="1" placeholder="0"></label>
+          <label>Degré (%)<input id="oAbv" type="number" inputmode="decimal" min="0" max="100" step="0.5" placeholder="ex. 5"></label>
+        </div>
+      </div>
+      <ul class="list" id="legacy"></ul>
+      <div class="daytot" id="daytot"></div>
+      <div class="saved" id="saved" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <div class="calnav"><button id="mPrev" aria-label="Mois précédent">‹</button><h2 id="mTitle" style="margin:0"></h2><button id="mNext" aria-label="Mois suivant">›</button></div>
+      <div class="cal" id="cal"></div>
+      <p class="note"><span style="color:var(--no)">■</span> sans alcool · <span style="color:var(--yes)">■</span> avec alcool · gris : pas encore renseigné. Touche un jour pour le modifier.</p>
+    </div>
+    <div class="card">
+      <h2>Volumes</h2>
+      <div class="seg" id="seg">
+        <button data-p="w" class="on">7 derniers jours</button><button data-p="m">30 derniers jours</button><button data-p="a">Depuis le début</button>
+      </div>
+      <div class="kv">
+        <div><b id="vStd">0</b><span>verres standard</span></div>
+        <div><b id="vVol">0</b><span>volume bu</span></div>
+        <div><b id="vDays">0</b><span>jours avec alcool</span></div>
+      </div>
+      <div class="rows" id="byType"></div>
+      <p class="note" id="repere"></p>
+    </div>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>Réglages</summary>
+      <div class="set">
+        <label>Date de début du suivi<input type="date" id="startIn"></label>
+        <button id="startSave">Enregistrer</button>
+      </div>
+      <h3 style="margin:18px 0 0;font-size:17px">Exporter mes données</h3>
+      <div class="exp"><button id="expJson">Télécharger (JSON)</button><button id="expCsv">Télécharger (CSV, tableur)</button><button id="expCopy">Copier (JSON)</button></div>
+      <h3 style="margin:18px 0 0;font-size:17px">Importer des données</h3>
+      <div class="exp"><button id="impBtn">Importer un fichier JSON</button><input type="file" id="impFile" accept="application/json,.json" hidden></div>
+      <p class="note" id="expMsg"></p>
+      <div class="acct"><span class="note" id="who"></span><button id="logout" style="display:none">Se déconnecter</button></div>
+      <p class="note">Par défaut, le suivi commence au premier jour que tu as renseigné. Les jours non renseignés comptent dans le total mais ni en « sans » ni en « avec ». Un verre standard = 10 g d'alcool pur (environ 10 cl de vin à 12 %, 25 cl de bière à 5 %, 3 cl d'alcool fort à 40 %).</p>
+    </details>
+  </section>
+</main>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
