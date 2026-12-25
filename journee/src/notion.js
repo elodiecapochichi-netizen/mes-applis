@@ -1,4 +1,4 @@
-const MESSAGES = {
+export const MESSAGES = {
   non_autorise: 'La passerelle Notion n’a pas reconnu ton compte Google.',
   cle_notion_refusee: 'La clé Notion a expiré ou a été supprimée : il faut en créer une nouvelle.',
   reglage_manquant: 'Il manque un réglage dans la passerelle Notion.',

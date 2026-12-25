@@ -21,7 +21,6 @@ export function demarrer(h) {
     if (!u) { h.utilisateur(null, null); return; }
     const ref = (...p) => doc(fs, 'users', u.uid, ...p);
     h.utilisateur(u, {
-      noterAlcool: (date, bu) => setDoc(ref('alcool', date), { date, drank: bu, drinks: [], ts: Date.now() }),
       garderTaches: (date, t) => setDoc(ref('journee', date), t),
       reglages: (r) => setDoc(ref('meta', 'journee'), r, { merge: true }),
       jeton: () => u.getIdToken(),

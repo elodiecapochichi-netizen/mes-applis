@@ -18,11 +18,11 @@ h1{font-size:34px;line-height:1.05;font-weight:400;letter-spacing:-.01em}
 h1 span{display:block;text-transform:capitalize}
 h1 b{font-weight:800}
 .apercu{font-size:14px;color:#dccbe4;margin-bottom:10px}
-.tuiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:20px}
-.tuile{display:flex;flex-direction:column;color:var(--prune);text-decoration:none;border-radius:16px;padding:12px 10px;min-height:112px;font-size:14px;line-height:1.25}
+.tuiles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:20px}
+.tuile{display:flex;flex-direction:column;color:var(--prune);text-decoration:none;border-radius:16px;padding:12px 14px;min-height:100px;font-size:14px;line-height:1.25}
 .tuile.budget{background:var(--cBudget)}.tuile.cycle{background:var(--cCycle)}.tuile.alcool{background:var(--cAlcool)}
-.tuile strong{font-size:clamp(19px,6vw,25px);line-height:1.1;font-weight:800;margin:auto 0 2px;white-space:nowrap;letter-spacing:-.02em}
-.tuile strong.long{font-size:clamp(15px,4.7vw,21px)}
+.tuile strong{font-size:clamp(22px,7vw,28px);line-height:1.1;font-weight:800;margin:auto 0 2px;white-space:nowrap;letter-spacing:-.02em}
+.tuile strong.long{font-size:clamp(18px,5.6vw,24px)}
 .tuile .rien{margin-top:auto}
 main{padding:22px 16px calc(40px + env(safe-area-inset-bottom))}
 section{margin-bottom:32px}
@@ -49,12 +49,9 @@ h2{font-size:21px;line-height:1.2;font-weight:800}
 .lignes .faite span{color:var(--doux);text-decoration:line-through;font-weight:400}
 .pied{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px;margin-top:6px}
 .pied a{color:inherit;display:inline-flex;align-items:center;min-height:44px}
-.choix{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-.choix button{min-height:58px;padding:0 8px}
-.choix button[aria-pressed=true]{background:var(--cAlcool);color:var(--prune)}
 .dep{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--trait)}
 .dep small{display:block;color:var(--doux);font-size:15px}
-.dep b{white-space:nowrap}
+.dep b{text-align:right}
 .alerte{background:var(--lilas);border-radius:12px;padding:10px 14px;margin-top:12px}
 .alerte.urgent{background:var(--rougeFond);color:var(--rouge);font-weight:700}
 .msg{background:var(--lilas);border-radius:12px;padding:12px 14px;margin-bottom:18px}
@@ -66,3 +63,20 @@ input[type=url]{font-size:16px;min-height:46px;border:1px solid var(--doux);bord
 .login h1{font-weight:800}.login p{max-width:32ch}
 .login button{background:#fff;color:var(--prune)}
 .login .nu{background:none;color:#dccbe4}
+.tuile .rien{font-size:17px;font-weight:700}
+.tuile.cycle{grid-column:1/-1;min-height:0;gap:12px}
+.duo{display:grid;grid-template-columns:1.25fr 1fr;gap:12px}
+.duo strong{display:block;font-size:clamp(17px,5.4vw,23px);margin:3px 0 0;white-space:normal;line-height:1.1}
+.bande{position:relative;display:flex;gap:2px;height:10px;margin-bottom:4px}
+.bande i{border-radius:3px}
+.bande .regles{background:#e8365a}.bande .folliculaire{background:#c3d3ff}.bande .ovulation{background:#10183f}.bande .luteale{background:#ffbf1f}
+.bande b{position:absolute;top:-4px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:#fff;border:4px solid var(--prune)}
+.g{margin:22px 0 0;font-size:16px;font-weight:800;display:flex;align-items:center;gap:8px}
+.g::before{content:"";width:12px;height:12px;border-radius:4px;background:var(--c)}
+.g.agenda{--c:#5b8def}.g.notion{--c:light-dark(#1b1220,#f3ecf6)}.g.mails{--c:#a06be0}
+.g+.lignes{margin-top:2px}
+.rdv,.mail{display:grid;gap:12px;padding:11px 0;min-height:48px;color:inherit;text-decoration:none;align-items:start}
+.rdv{grid-template-columns:5.6em 1fr}
+.rdv time{font-weight:700;font-variant-numeric:tabular-nums}
+.lignes small{display:block;color:var(--doux);font-size:15px}
+.passe{opacity:.55}

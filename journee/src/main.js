@@ -1,13 +1,13 @@
-import { cle, plus, nomJour, euros, resumeAlcool, resumeCycle, resumeBudget, rangerTaches, resteAFaire, quand } from './logic.js';
+import { cle, plus, nomJour, euros, resumeAlcool, resumeCycle, resumeBudget, rangerTaches, resteAFaire, quand, horaire, nombre, PHASES } from './logic.js';
 import { configuree, demarrer, connexion, deconnexion } from './store.js';
-import { appeler, adresseValide } from './notion.js';
+import { appeler, adresseValide, MESSAGES } from './notion.js';
 import { exemple } from './exemple.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const auj = () => cle(new Date());
-const vide = () => ({ taches: {}, budget: null, cycle: null, alcool: {}, reglages: {}, alcoolLu: false });
-let d = vide(), base = null, demo = false, demain = false, charge = false, erreurNotion = '';
+const vide = () => ({ taches: {}, budget: null, cycle: null, alcool: {}, mails: null, reglages: {} });
+let d = vide(), base = null, demo = false, demain = false, charge = false, erreurs = [];
 
 const dateVue = () => (demain ? plus(auj(), 1) : auj());
 function message(t) { $('msg').textContent = t || ''; $('msg').hidden = !t; }
@@ -20,14 +20,24 @@ function rendre() {
 }
 
 function rendreTuiles(a) {
-  const tuile = (id, nom, gros, petit) => { $(id).innerHTML = nom + (gros ? '<strong' + (gros.length > 7 ? ' class="long"' : '') + '>' + esc(gros) + '</strong>' : '') + '<span class="' + (gros ? '' : 'rien') + '">' + esc(petit) + '</span>'; };
-  const b = resumeBudget(d.budget, a), c = resumeCycle(d.cycle, a), al = resumeAlcool(d.alcool, a);
+  const tuile = (id, nom, gros, petit) => { $(id).innerHTML = nom + (gros ? '<strong' + (gros.length > 8 ? ' class="long"' : '') + '>' + esc(gros) + '</strong>' : '') + '<span class="' + (gros ? '' : 'rien') + '">' + esc(petit) + '</span>'; };
+  const b = resumeBudget(d.budget, a), al = resumeAlcool(d.alcool, a);
   if (!b) tuile('tBudget', 'Budget', '', d.budget ? 'Solde à renseigner' : 'Pas encore de données');
   else if (b.perime) tuile('tBudget', 'Budget', '', 'Nouveau mois à ouvrir');
   else tuile('tBudget', 'Budget', euros(b.reste), b.manque ? 'sans ' + b.manque : b.reste < 0 ? 'dépassement' : 'reste ce mois');
-  if (!c) tuile('tCycle', 'Cycle', '', d.cycle && d.cycle.dernierDebut ? 'À mettre à jour' : 'Pas encore de données'); else tuile('tCycle', 'Cycle', 'Jour ' + c.jour, c.suite);
   if (al.vide) tuile('tAlcool', 'Alcool', '', 'Pas encore de données');
-  else tuile('tAlcool', 'Alcool', al.serie + ' j', 'sans alcool');
+  else if (al.aujourdhui) tuile('tAlcool', 'Alcool', '', al.boissons.join(', ') || 'Tu as bu aujourd’hui');
+  else tuile('tAlcool', 'Alcool', jours(al.serie), 'sans alcool');
+  rendreCycle(resumeCycle(d.cycle, a));
+}
+
+const jours = (n) => n + ' jour' + (n > 1 ? 's' : '');
+function rendreCycle(c) {
+  if (!c) { $('tCycle').innerHTML = 'Cycle<span class="rien">' + (d.cycle && d.cycle.dernierDebut ? 'À mettre à jour' : 'Pas encore de données') + '</span>'; return; }
+  const estimee = c.phase === 'folliculaire' || c.phase === 'ovulation' || c.phase === 'luteale';
+  $('tCycle').innerHTML = '<div class="duo"><div>Cycle, jour ' + c.jour + '<strong>' + esc(c.phase ? PHASES[c.phase] : 'Jour ' + c.jour) + '</strong><span>' + (estimee ? 'phase estimée' : '') + '</span></div>'
+    + '<div>' + (c.avant < 0 ? 'Règles attendues' : 'Prochaines règles') + '<strong>' + (c.avant > 0 ? 'dans ' + c.avant + ' j' : c.avant === 0 ? 'aujourd’hui' : 'il y a ' + -c.avant + ' j') + '</strong></div></div>'
+    + (c.bande ? '<div class="bande" aria-hidden="true">' + c.bande.map(([p, n]) => '<i class="' + p + '" style="flex:' + n + '"></i>').join('') + '<b style="left:' + c.position * 100 + '%"></b></div>' : '');
 }
 
 const ligne = (l) => {
@@ -36,29 +46,34 @@ const ligne = (l) => {
   return '<li class="' + (l.faite ? 'faite' : '') + '"' + marge + '><label><input type="checkbox" data-id="' + esc(l.id) + '"' + (l.faite ? ' checked' : '') + '><span>' + esc(l.texte) + '</span></label></li>';
 };
 
+const lienSur = (u, motif) => (u && motif.test(u) ? u : '');
 function rendreTaches() {
   $('bAuj').setAttribute('aria-pressed', !demain); $('bDem').setAttribute('aria-pressed', demain);
-  const t = d.taches[dateVue()], relie = demo || !!d.reglages.passerelle;
+  const date = dateVue(), t = d.taches[date] || {}, n = t.notion, relie = demo || !!d.reglages.passerelle, mails = demain ? [] : d.mails || [];
   $('actualiser').hidden = demo || !relie; $('actualiser').disabled = charge; $('actualiser').textContent = charge ? 'Actualisation…' : 'Actualiser';
-  const lien = t && t.lien && /^https:\/\/(www\.|app\.)?notion\.(so|com)\//.test(t.lien) ? t.lien : '';
+  const lien = lienSur(n && n.lien, /^https:\/\/(www\.|app\.)?notion\.(so|com)\//);
   $('lienNotion').hidden = !lien; if (lien) $('lienNotion').href = lien;
-  if (!t || !t.trouvee) {
-    $('liste').innerHTML = '';
-    $('etat').textContent = !relie ? 'Ta to-do Notion n’est pas encore reliée. L’adresse se colle dans Réglages, en bas.'
-      : erreurNotion || (!t || charge ? 'Chargement de ta to-do…' : 'Pas de page « To-do » dans Notion pour ' + (demain ? 'demain' : 'aujourd’hui') + '.');
-    return;
-  }
-  const r = rangerTaches(t.lignes);
-  $('etat').textContent = [resteAFaire(r) || 'Ta page est vide pour l’instant.', erreurNotion].filter(Boolean).join('. ');
+  if (!relie) { $('liste').innerHTML = ''; $('etat').textContent = 'Ton agenda, ta to-do Notion et tes mails ne sont pas encore reliés. L’adresse se colle dans Réglages, en bas.'; return; }
+  const r = rangerTaches((n && n.lignes) || []), agenda = t.agenda || [];
+  const bilan = [resteAFaire(r), agenda.length ? agenda.length + ' rendez-vous' : '', mails.length ? mails.length + ' mail' + (mails.length > 1 ? 's' : '') + ' à traiter' : ''].filter(Boolean).join(', ');
+  $('etat').textContent = [bilan || (charge ? 'Chargement…' : erreurs.length ? '' : 'Rien de prévu.'), ...erreurs].filter(Boolean).join('. ').replace(/\.\. /g, '. ');
+  const groupe = (nom, titre, corps) => (corps ? '<h3 class="g ' + nom + '">' + titre + '</h3><ul class="lignes">' + corps + '</ul>' : '');
   $('liste').innerHTML = (r.priorites.length ? '<div class="prio"><h3>' + (r.priorites.length > 1 ? r.priorites.length + ' priorités' : 'Priorité') + '</h3><ul class="lignes">' + r.priorites.map(ligne).join('') + '</ul></div>' : '')
-    + '<ul class="lignes">' + r.autres.map(ligne).join('') + '</ul>';
+    + groupe('agenda', 'Agenda', agenda.map((x) => '<li class="' + (!demain && x.fin < Date.now() ? 'passe' : '') + '"><a class="rdv" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/r/day/' + date.split('-').map(Number).join('/') + '"><time>' + esc(horaire(x, date)) + '</time><span>' + esc(x.titre) + (x.lieu ? '<small>' + esc(x.lieu) + '</small>' : '') + '</span></a></li>').join(''))
+    + groupe('notion', 'Notion', r.autres.map(ligne).join('') || (n && !n.trouvee ? '<li><span class="txt">Pas de page « To-do » pour ' + (demain ? 'demain' : 'aujourd’hui') + '.</span></li>' : ''))
+    + groupe('mails', 'Mails à traiter', mails.map((x) => '<li><a class="mail" target="_blank" rel="noopener" href="' + esc(lienSur(x.lien, /^https:\/\/mail\.google\.com\//) || 'https://mail.google.com/') + '"><span>' + esc(x.sujet) + '<small>' + esc(x.de) + (x.suivi ? ', suivi' : '') + '</small></span></a></li>').join(''));
 }
 
+/** Lecture seule : la consommation se note dans l'appli Suivi alcool. */
 function rendreAlcool(a) {
-  const r = resumeAlcool(d.alcool, a), pret = demo || (base && d.alcoolLu);
-  $('pasBu').setAttribute('aria-pressed', r.aujourdhui === false); $('bu').setAttribute('aria-pressed', r.aujourdhui === true);
-  $('pasBu').disabled = !pret || r.boissons; $('bu').disabled = !pret; // ne jamais effacer des boissons déjà détaillées
-  $('alcoolEtat').innerHTML = r.aujourdhui === true ? (r.boissons ? 'Tes boissons sont notées. ' : '') + '<a href="../">' + (r.boissons ? 'Modifier' : 'Préciser les quantités') + ' dans Suivi alcool</a>' : r.aujourdhui === false ? 'C’est noté.' : 'Pas encore noté.';
+  const r = resumeAlcool(d.alcool, a);
+  $('alcool').hidden = r.vide;
+  if (r.vide) return;
+  const rang = (nom, val) => '<div class="dep"><span>' + nom + '</span><b>' + esc(val) + '</b></div>', s = r.semaine;
+  $('alcoolListe').innerHTML = rang('Aujourd’hui', r.aujourdhui === null ? 'pas encore noté' : r.aujourdhui ? r.boissons.join(', ') || 'quantités à préciser' : 'rien bu')
+    + rang('7 derniers jours', s.avec ? jours(s.avec) + ' avec alcool' : 'aucun jour avec alcool')
+    + (s.standard ? rang('Verres standard sur 7 jours', nombre(s.standard)) : '')
+    + '<p class="pied"><a href="../">Ouvrir Suivi alcool</a></p>';
 }
 
 function rendreBudget(a) {
@@ -69,22 +84,26 @@ function rendreBudget(a) {
     + b.aVenir.map((x) => '<div class="dep"><span>' + esc(x.libelle) + '<small>' + esc(quand(x.date, a)) + '</small></span><b>' + esc(euros(x.montant)) + '</b></div>').join('');
 }
 
+const NOMS = { notion: 'Notion', agenda: 'L’agenda', mails: 'Les mails' };
 async function actualiser() {
   if (demo || !base || !d.reglages.passerelle || charge) return;
-  const b = base; charge = true; erreurNotion = ''; rendreTaches();
+  const b = base; charge = true; erreurs = []; rendreTaches();
   try {
     const r = await appeler(d.reglages.passerelle, { action: 'lire', jeton: await b.jeton(), dates: [auj(), plus(auj(), 1)] });
     if (b !== base) return; // déconnexion ou changement de compte entre-temps
+    erreurs = Object.entries(r.erreurs || {}).map(([k, v]) => MESSAGES[v] || (NOMS[k] || k) + ' : lecture impossible pour le moment.');
+    if (r.mails) d.mails = r.mails; // jamais recopiés dans le stockage de l'appli
     for (const j of r.jours) {
-      const t = { trouvee: j.trouvee, lien: j.lien || '', lignes: j.lignes, majLe: Date.now() };
+      const avant = d.taches[j.date] || {}; // une source en panne garde sa dernière version connue
+      const t = { notion: j.notion || avant.notion || null, agenda: j.agenda || avant.agenda || null, majLe: Date.now() };
       d.taches[j.date] = t; b.garderTaches(j.date, t).catch(() => {}); // copie pour l'affichage hors ligne
     }
-  } catch (e) { erreurNotion = e.message; } finally { charge = false; rendreTaches(); }
+  } catch (e) { erreurs = [e.message]; } finally { charge = false; rendreTaches(); }
 }
 
 $('liste').onchange = async (ev) => {
   const id = ev.target.dataset.id, date = dateVue(), b = base, faite = ev.target.checked;
-  const poser = (v) => { const t = d.taches[date]; if (!t) return; d.taches[date] = { ...t, lignes: t.lignes.map((l) => (l.id === id ? { ...l, faite: v } : l)) }; rendreTaches(); };
+  const poser = (v) => { const t = d.taches[date]; if (!t || !t.notion) return; d.taches[date] = { ...t, notion: { ...t.notion, lignes: t.notion.lignes.map((l) => (l.id === id ? { ...l, faite: v } : l)) } }; rendreTaches(); };
   poser(faite); message('');
   $('liste').querySelector('[data-id="' + CSS.escape(id) + '"]')?.focus();
   if (demo) return;
@@ -96,14 +115,6 @@ $('liste').onchange = async (ev) => {
 const vue = (v) => { demain = v; rendreTaches(); };
 $('bAuj').onclick = () => vue(false); $('bDem').onclick = () => vue(true);
 $('actualiser').onclick = actualiser;
-
-function noter(bu) {
-  const a = auj();
-  if (resumeAlcool(d.alcool, a).aujourdhui === bu) return;
-  d.alcool = { ...d.alcool, [a]: { date: a, drank: bu, drinks: [] } }; rendre();
-  if (!demo) base.noterAlcool(a, bu).catch(() => message('L’enregistrement a échoué. Réessaie dans un instant.'));
-}
-$('pasBu').onclick = () => noter(false); $('bu').onclick = () => noter(true);
 
 $('fNotion').onsubmit = async (ev) => {
   ev.preventDefault();
@@ -132,8 +143,8 @@ rendre();
 if (new URLSearchParams(location.search).has('apercu') || window.__APERCU__) apercu();
 else if (!configuree) { $('login').hidden = false; $('entrer').hidden = true; $('loginTxt').textContent = 'L’appli n’est pas encore reliée à ton stockage. Tu peux déjà voir à quoi elle ressemble.'; }
 else demarrer({
-  utilisateur(u, b) { base = b; demo = false; d = vide(); erreurNotion = ''; $('login').hidden = !!u; $('sortir').hidden = !u; $('reglages').hidden = false; $('qui').textContent = u ? 'Connectée avec ' + u.email : ''; rendre(); },
-  alcool(o) { d.alcool = o; d.alcoolLu = true; if (!demo) rendre(); },
+  utilisateur(u, b) { base = b; demo = false; d = vide(); erreurs = []; $('login').hidden = !!u; $('sortir').hidden = !u; $('reglages').hidden = false; $('qui').textContent = u ? 'Connectée avec ' + u.email : ''; rendre(); },
+  alcool(o) { d.alcool = o; if (!demo) rendre(); },
   budget(o) { d.budget = o; if (!demo) rendre(); },
   cycle(o) { d.cycle = o; if (!demo) rendre(); },
   taches(o) { if (demo || charge) return; d.taches = { ...d.taches, ...o }; rendreTaches(); },

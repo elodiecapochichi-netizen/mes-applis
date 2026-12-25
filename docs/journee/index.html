@@ -17,8 +17,8 @@
     <h1><span id="jour"></span> <b id="date"></b></h1>
     <nav class="tuiles" aria-label="Mes applis">
       <a class="tuile budget" id="tBudget" href="../budget/"></a>
-      <a class="tuile cycle" id="tCycle" href="../cycle/"></a>
       <a class="tuile alcool" id="tAlcool" href="../"></a>
+      <a class="tuile cycle" id="tCycle" href="../cycle/"></a>
     </nav>
   </div>
 </header>
@@ -33,16 +33,12 @@
     <div id="liste"></div>
     <div class="pied"><a id="lienNotion" target="_blank" rel="noopener" hidden>Ouvrir dans Notion</a><button class="nu" id="actualiser">Actualiser</button></div>
   </section>
-  <section id="alcool">
-    <h2>Alcool aujourd’hui</h2>
-    <div class="choix"><button id="pasBu">Je n’ai pas bu</button><button id="bu">J’ai bu</button></div>
-    <p class="etat" id="alcoolEtat"></p>
-  </section>
+  <section id="alcool" hidden><h2>Alcool</h2><div id="alcoolListe"></div></section>
   <section id="budget" hidden><h2>Budget, 7 prochains jours</h2><div id="budgetListe"></div></section>
   <details id="reglages">
     <summary>Réglages</summary>
     <form id="fNotion">
-      <label for="url">Adresse de la passerelle Notion</label>
+      <label for="url">Adresse de la passerelle (Notion, agenda, mails)</label>
       <input id="url" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec">
       <button>Enregistrer</button>
       <p class="etat" id="urlEtat" role="status"></p>

@@ -11,28 +11,48 @@ export const nomJour = (k) => { const d = lire(k); return { jour: JOURS[d.getDay
 export const euros = (n) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: Math.abs(n) < 100 && n % 1 ? 2 : 0 });
 const s = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
 
-/** Série de jours sans alcool. Si aujourd'hui n'est pas encore noté, la série s'arrête à hier. */
+/** Tout vient de l'appli Suivi alcool. Si aujourd'hui n'y est pas encore noté, la série s'arrête à hier. */
 export function resumeAlcool(jours, auj) {
-  if (!Object.keys(jours).length) return { vide: true, serie: 0, aujourdhui: null, boissons: false };
+  if (!Object.keys(jours).length) return { vide: true, serie: 0, aujourdhui: null, boissons: [], semaine: null };
   let k = jours[auj] && jours[auj].drank != null ? auj : plus(auj, -1);
   let serie = 0;
   while (jours[k] && jours[k].drank === false) { serie++; k = plus(k, -1); }
-  const e = jours[auj] || {};
-  return { vide: false, serie, aujourdhui: e.drank ?? null, boissons: !!(e.drinks && e.drinks.length) };
+  const e = jours[auj] || {}, semaine = { avec: 0, notes: 0, standard: 0 };
+  for (let i = 0; i < 7; i++) {
+    const j = jours[plus(auj, -i)];
+    if (!j || j.drank == null) continue;
+    semaine.notes++;
+    if (j.drank) { semaine.avec++; for (const b of j.drinks || []) semaine.standard += (b.cl || 0) * (b.abv || 0) * 0.008; } // 10 g d'alcool pur
+  }
+  return { vide: false, serie, aujourdhui: e.drank ?? null, boissons: e.drank ? (e.drinks || []).map(nomBoisson) : [], semaine };
+}
+const NOMS = { blanc: 'vin blanc', rouge: 'vin rouge', rose: 'rosé', bulles: 'champagne', biere: 'bière', rhum: 'rhum', fort: 'alcool fort', cocktail: 'cocktail', autre: 'autre' };
+export const nombre = (n) => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+function nomBoisson(b) {
+  const nom = b.type === 'autre' && b.detail ? b.detail : NOMS[b.type] || b.type;
+  if (b.qty == null) return nombre(b.cl || 0) + ' cl de ' + nom;
+  const unite = (b.unit || 'verre') + (b.qty >= 2 ? 's' : '');
+  return nombre(b.qty) + ' ' + (b.unit === b.type ? unite : unite + ' de ' + nom);
 }
 
-/** Le document ne contient que des dates : le jour du cycle reste juste même si l'appli Mon cycle n'a pas été ouverte. */
+export const PHASES = { regles: 'Règles', folliculaire: 'Phase folliculaire', ovulation: 'Ovulation', luteale: 'Phase lutéale', hors: 'Hors règles' };
+/**
+ * Le résumé ne contient que des dates : jour, phase et décompte restent justes même si Mon cycle n'a pas été ouverte.
+ * Mêmes seuils que phaseOf dans cycle/src/logic.js (un test compare les deux).
+ */
 export function resumeCycle(r, auj) {
   if (!r || !estDate(r.dernierDebut) || r.dernierDebut > auj) return null;
   const jour = ecart(r.dernierDebut, auj) + 1;
-  if (jour > 60 && !estDate(r.prochainDebut)) return null; // saisie trop ancienne pour être parlante
-  let suite = '';
-  if ((r.dureeRegles && jour <= r.dureeRegles) || r.dernierJourRegles === auj) suite = 'règles en cours';
-  else if (estDate(r.prochainDebut)) {
-    const n = ecart(auj, r.prochainDebut);
-    suite = n > 0 ? 'règles dans ' + n + ' j' : n === 0 ? 'règles prévues aujourd’hui' : 'prévues il y a ' + -n + ' j';
-  }
-  return { jour, suite };
+  if (jour > 60 || !estDate(r.prochainDebut)) return null; // saisie trop ancienne pour être parlante
+  const avant = ecart(auj, r.prochainDebut);
+  const enRegles = r.dernierJourRegles >= auj || (r.reglesEnCours && jour <= r.dureeRegles);
+  let phase = null;
+  if (enRegles) phase = 'regles';
+  else if (r.hormonal === true) phase = 'hors';
+  else if (r.hormonal === false) { const o = 14 - avant; phase = o < -1 ? 'folliculaire' : o <= 1 ? 'ovulation' : 'luteale'; }
+  const total = ecart(r.dernierDebut, r.prochainDebut), ovu = total - 14; // rang du jour d'ovulation, en partant de 0
+  const bande = r.hormonal === false && ovu - 1 > r.dureeRegles ? [['regles', r.dureeRegles], ['folliculaire', ovu - 1 - r.dureeRegles], ['ovulation', 3], ['luteale', total - ovu - 2]] : null;
+  return { jour, phase, avant, bande, position: Math.min(1, (jour - 0.5) / total) };
 }
 
 export function resumeBudget(r, auj) {
@@ -61,3 +81,12 @@ export function rangerTaches(lignes) {
   return { priorites: l.filter((x) => x.rouge), autres: l.filter((x) => !x.rouge), total: taches.length, faites: taches.filter((x) => x.faite).length };
 }
 export const resteAFaire = ({ total, faites }) => (!total ? '' : faites === total ? 'Tout est fait' : s(total - faites, 'tâche') + ' à faire sur ' + total);
+
+const heure = (t) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+/** Heure affichée pour le jour demandé, y compris quand un rendez-vous déborde sur la veille ou le lendemain. */
+export function horaire(ev, date) {
+  const debut = lire(date).getTime(), fin = lire(plus(date, 1)).getTime();
+  if (ev.journee || (ev.debut <= debut && ev.fin >= fin)) return 'Journée';
+  if (ev.debut < debut) return 'Jusqu’à ' + heure(ev.fin);
+  return heure(ev.debut);
+}

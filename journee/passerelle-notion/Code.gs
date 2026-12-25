@@ -1,5 +1,6 @@
 /**
- * Passerelle entre Notion et l'appli Ma journée.
+ * Passerelle entre l'appli Ma journée et Notion, Google Agenda et Gmail.
+ * Agenda et Gmail sont seulement lus. Dans Notion, seules les cases à cocher sont modifiées.
  * À installer dans le compte Google d'Élodie (script.google.com). Voir README.md.
  *
  * La clé Notion reste ici, dans les propriétés du script : elle n'est jamais envoyée à l'appli
@@ -21,7 +22,7 @@ function doPost(e) {
   try {
     var q = JSON.parse(e.postData.contents);
     verifierIdentite(q.jeton);
-    if (q.action === 'lire') return repondre({ ok: true, jours: (q.dates || []).slice(0, 3).map(lireJour) });
+    if (q.action === 'lire') return repondre(lireTout((q.dates || []).slice(0, 3)));
     if (q.action === 'cocher') { cocher(q.id, q.faite === true); return repondre({ ok: true }); }
     throw new Error('action_inconnue');
   } catch (err) {
@@ -33,15 +34,14 @@ function doPost(e) {
 /** À lancer une fois à la main, dans l'éditeur, pour autoriser le script et vérifier la clé Notion. */
 function tester() {
   Logger.log('Compte autorisé : ' + Session.getEffectiveUser().getEmail());
-  try {
-    [0, 1].forEach(function (n) {
-      var date = Utilities.formatDate(new Date(Date.now() + n * 864e5), FUSEAU, 'yyyy-MM-dd'), j = lireJour(date);
-      Logger.log((n ? 'Demain' : 'Aujourd’hui') + ' : ' + (j.trouvee ? 'to-do trouvée, ' + j.lignes.length + ' ligne(s).' : 'pas de page To-do.'));
-    });
-    Logger.log('Notion est bien relié.');
-  } catch (e) {
-    Logger.log('ÉCHEC : ' + ({ reglage_manquant: 'la propriété NOTION_TOKEN est absente ou mal nommée.', cle_notion_refusee: 'Notion refuse la clé, vérifie qu’elle est copiée en entier.' }[e.message] || e.message));
-  }
+  var MESSAGES = { reglage_manquant: 'la propriété NOTION_TOKEN est absente ou mal nommée', cle_notion_refusee: 'Notion refuse la clé, vérifie qu’elle est copiée en entier' };
+  var r = lireTout([0, 1].map(function (n) { return Utilities.formatDate(new Date(Date.now() + n * 864e5), FUSEAU, 'yyyy-MM-dd'); }));
+  r.jours.forEach(function (j, i) {
+    Logger.log((i ? 'Demain' : 'Aujourd’hui') + ' : ' + (j.agenda || []).length + ' rendez-vous, ' + (j.notion && j.notion.trouvee ? 'to-do Notion trouvée (' + j.notion.lignes.length + ' lignes)' : 'pas de to-do Notion'));
+  });
+  if (r.mails) Logger.log(r.mails.length + ' mail(s) à traiter');
+  for (var nom in r.erreurs) Logger.log('ÉCHEC ' + nom + ' : ' + (MESSAGES[r.erreurs[nom]] || r.erreurs[nom]));
+  if (!Object.keys(r.erreurs).length) Logger.log('Tout est bien relié.');
 }
 
 function repondre(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
@@ -68,10 +68,49 @@ function notion(methode, chemin, corps) {
   return JSON.parse(r.getContentText());
 }
 
+/** Chaque source est lue à part : si l'une est en panne, les autres s'affichent quand même. */
+function lireTout(dates) {
+  dates.forEach(function (d) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error('date_invalide'); });
+  var r = { ok: true, jours: dates.map(function (d) { return { date: d }; }), mails: null, erreurs: {} };
+  function essayer(nom, f) { try { f(); } catch (e) { r.erreurs[nom] = /^[a-z_]+$/.test(e.message) ? e.message : 'indisponible'; } }
+  essayer('notion', function () { dates.map(lireJour).forEach(function (n, i) { r.jours[i].notion = n; }); });
+  essayer('agenda', function () { dates.map(lireAgenda).forEach(function (a, i) { r.jours[i].agenda = a; }); });
+  essayer('mails', function () { r.mails = lireMails(); });
+  return r;
+}
+
+/** Tous les agendas d'Élodie, sauf ceux de Google (jours fériés, numéros de semaine) et les invitations refusées. */
+function lireAgenda(date) {
+  var debut = Utilities.parseDate(date + ' 00:00', FUSEAU, 'yyyy-MM-dd HH:mm');
+  var fin = Utilities.parseDate(Utilities.formatDate(new Date(debut.getTime() + 36 * 36e5), FUSEAU, 'yyyy-MM-dd') + ' 00:00', FUSEAU, 'yyyy-MM-dd HH:mm');
+  var liste = [], vus = {};
+  CalendarApp.getAllCalendars().forEach(function (c) {
+    if (/@group\.v\.calendar\.google\.com$/.test(c.getId()) || c.isHidden()) return;
+    c.getEvents(debut, fin).forEach(function (ev) {
+      var cle = ev.getId() + ev.getStartTime().getTime();
+      if (vus[cle] || ev.getMyStatus() === CalendarApp.GuestStatus.NO) return;
+      vus[cle] = true;
+      liste.push({ titre: ev.getTitle().trim() || 'Sans titre', lieu: ev.getLocation() || '', debut: ev.getStartTime().getTime(), fin: ev.getEndTime().getTime(), journee: ev.isAllDayEvent() });
+    });
+  });
+  return liste.sort(function (a, b) { return (b.journee - a.journee) || (a.debut - b.debut); });
+}
+
+/** Mails « non traités » : dans la boîte de réception, onglet Principal, non lus depuis 14 jours au plus, ou suivis (étoile). */
+function lireMails() {
+  var vus = {}, liste = [];
+  GmailApp.search('in:inbox ((is:unread category:primary newer_than:14d) OR is:starred)', 0, 20).forEach(function (f) {
+    var de = f.getMessages().pop().getFrom().replace(/\s*<[^>]*>\s*$/, '').replace(/^"|"$/g, ''), sujet = f.getFirstMessageSubject() || 'Sans objet';
+    if (vus[de + sujet]) return; // un même rappel envoyé plusieurs fois
+    vus[de + sujet] = true;
+    liste.push({ de: de, sujet: sujet, lien: f.getPermalink(), suivi: f.hasStarredMessages() });
+  });
+  return liste.sort(function (a, b) { return b.suivi - a.suivi; }).slice(0, 10);
+}
+
 function lireJour(date) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('date_invalide');
   var page = trouverPage(date);
-  return page ? { date: date, trouvee: true, lien: page.url, lignes: lireLignes(page.id, 0) } : { date: date, trouvee: false, lignes: [] };
+  return page ? { trouvee: true, lien: page.url, lignes: lireLignes(page.id, 0) } : { trouvee: false, lignes: [] };
 }
 
 function simplifier(t) { return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
