@@ -29,8 +29,8 @@ header h1{font-size:18px;margin:0;font-weight:600;color:#c4dde3}
 .big{font-size:clamp(46px,15vw,76px);font-weight:800;line-height:1.05;letter-spacing:-.02em;margin:2px 0 4px;overflow-wrap:anywhere}
 #urgent:empty{display:none}
 .avis.rouge{background:light-dark(#fdeaea,#3a1717)}.avis.rouge h2{color:light-dark(#a3121f,#ff9d94)}
-.big.neg{color:#ffb0a4}header p{color:#d6e8ec}
-.calc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px;padding-top:14px;border-top:1px solid #ffffff33}
+.pos{color:var(--ok)}.neg{color:var(--bad)}header .pos{color:#7ff0c4}header .neg{color:#ffb0a4}header p{color:#d6e8ec}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;margin-top:18px;padding-top:14px;border-top:1px solid #ffffff33}
 .calc b{display:block;font-size:19px}.calc span{font-size:14px;color:#c4dde3}
 main{display:grid;gap:30px;padding-top:24px!important}
 section{display:grid;gap:12px}.head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
@@ -86,7 +86,7 @@ dialog form{display:grid;gap:14px}.fin{display:flex;gap:10px;flex-wrap:wrap;just
     </section>
     <div id="aFaire"></div>
     <section><div class="head"><h2>Enveloppes du mois</h2><button class="lien" data-a="env">Ajouter</button></div><div id="envs"></div></section>
-    <section><h2>Encore attendu ce mois-ci</h2><div class="liste" id="avenir"></div></section>
+    <section><div class="head"><h2>Encore attendu ce mois-ci</h2><button class="lien" data-a="prevue">Ajouter une dépense prévue</button></div><div class="liste" id="avenir"></div></section>
   </div>
   <div id="v-mois" hidden style="display:grid;gap:30px">
     <section>

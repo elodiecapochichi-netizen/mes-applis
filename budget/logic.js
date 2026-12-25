@@ -1,6 +1,6 @@
 // Règles de calcul de l'appli budget : aucune dépendance à l'écran ni au stockage.
 // Opération : {id,date,label,montant(signé),cat,cpt,src:'main'|'csv'|'reprise',brut?,dateBanque?,ts}
-// Poste (charge ou revenu régulier) : {id,type,label,montant,jour,cpt,mot,averifier,pointe:{'AAAA-MM':ts},fin?:'AAAA-MM' (dernier mois),credit?,tous?:n (tous les n mois),ref?:'AAAA-MM' (un mois où elle tombe)}
+// Poste (charge ou revenu régulier) : {id,type,label,montant,jour,cpt,mot,averifier,pointe:{'AAAA-MM':ts},fin?:'AAAA-MM' (dernier mois),credit?,tous?:n (tous les n mois),ref?:'AAAA-MM' (un mois où elle tombe),une?:true (une seule fois, au mois ref)}
 
 export const COMPTES = { bourso: 'BoursoBank', hello: 'Hello Bank' };
 export const CATS = [
@@ -205,12 +205,12 @@ function pasEncoreAuSolde(op, s) {
 }
 const rangMois = (m) => { const [y, x] = m.split('-').map(Number); return y * 12 + x - 1; };
 // Mensualités encore à payer, celle du mois comprise tant qu'elle n'est pas passée ; null sans date de fin
-export const restantes = (p, mois, vu) => (p.fin ? Math.max(0, rangMois(p.fin) - rangMois(mois) + (vu ? 0 : 1)) : null);
+export const restantes = (p, mois, vu) => (p.fin && !p.une ? Math.max(0, rangMois(p.fin) - rangMois(mois) + (vu ? 0 : 1)) : null);
 export const moisDeFin = (n, mois, vu) => { const r = rangMois(mois) + n - (vu ? 0 : 1); return `${Math.floor(r / 12)}-${String(r % 12 + 1).padStart(2, '0')}`; };
 // Jour de prélèvement : celui indiqué, sinon celui du dernier passage repéré dans un relevé
 // Une ligne qui revient tous les n mois tombe-t-elle ce mois-ci ? Et sinon, quand ?
-export const tombe = (p, mois) => !(p.tous > 1 && p.ref) || (rangMois(mois) - rangMois(p.ref)) % p.tous === 0;
-export const prochain = (p, mois) => { while (!tombe(p, mois)) mois = plusMois(mois, 1); return mois; };
+export const tombe = (p, mois) => p.une ? p.ref === mois : !(p.tous > 1 && p.ref) || (rangMois(mois) - rangMois(p.ref)) % p.tous === 0;
+export const prochain = (p, mois) => { if (p.une) return p.ref; while (!tombe(p, mois)) mois = plusMois(mois, 1); return mois; };
 const jourVu = (p, ops) => { const d = ops.filter((x) => x.src === 'csv' && correspond(p, x)).map((x) => x.date).sort().pop(); return d ? +d.slice(8) : null; };
 const correspond = (p, x) => !!p.mot && (Math.sign(x.montant) === (p.type === 'revenu' ? 1 : -1) || (p.type === 'charge' && /^REJET/.test(x.brut || ''))) && (' ' + norm((x.brut || '') + ' ' + x.label) + ' ').includes(' ' + p.mot + ' ');
 export function etatPoste(p, mois, ops) {
@@ -222,7 +222,7 @@ export function etatPoste(p, mois, ops) {
   }
   return { vu: false };
 }
-export function bilan({ ops, postes, soldes, enveloppes, jour }) {
+export function bilan({ ops, postes, soldes, enveloppes, jour, regles = [] }) {
   const mois = jour.slice(0, 7), fin = finMois(mois), O = Object.values(ops);
   const comptes = {}, manquants = [];
   for (const c in COMPTES) {
@@ -241,24 +241,36 @@ export function bilan({ ops, postes, soldes, enveloppes, jour }) {
   }
   const tri = (a, b) => (a.jour || 32) - (b.jour || 32); attendus.sort(tri); charges.sort(tri);
   const total = somme(Object.values(comptes));
-  const aPayer = somme(charges.filter((l) => !l.vu && l.compte).map((l) => l.montant));
+  // Charges du mois dernier tombées après le dernier solde connu : sans relevé plus récent, elles restent à déduire
+  const avant = plusMois(mois, -1), retard = Object.values(postes).filter((p) => p.type === 'charge' && !p.averifier && !(p.fin && p.fin < avant) && tombe(p, avant) && soldes[p.cpt]
+    && (p.jour || jourVu(p, O)) && soldes[p.cpt].date < `${avant}-${String(Math.min(p.jour || jourVu(p, O), +finMois(avant).slice(8))).padStart(2, '0')}` && ((e) => !e.vu || (e.main && e.ts > soldes[p.cpt].ts))(etatPoste(p, avant, O)));
+  const aPayer = somme([...charges.filter((l) => !l.vu && l.compte), ...retard].map((l) => l.montant));
   const aRecevoir = somme(attendus.filter((l) => !l.vu && l.compte).map((l) => l.montant));
-  const reste = cts(total + aRecevoir - aPayer);
+  // Part des enveloppes pas encore dépensée : réservée, sans recompter une charge à venir de la même catégorie
+  const env = etatEnveloppes(enveloppes, O, mois), prevus = charges.filter((l) => !l.vu && l.compte);
+  const reserve = somme(env.map((e) => Math.max(0, e.reste - somme(prevus.filter((l) => e.cats.includes(classer(l.mot || l.label, -1, '', regles))).map((l) => l.montant)))));
+  const avantEnv = cts(total + aRecevoir - aPayer), reste = cts(avantEnv - reserve);
   // Compte qui passerait sous zéro d'ici la fin du mois, prélèvement après prélèvement
   const manque = {};
   for (const c in comptes) {
-    let s = comptes[c], bas = 0;
+    let s = comptes[c] - somme(retard.filter((p) => p.cpt === c).map((p) => p.montant)), bas = Math.min(0, s);
     for (const l of [...attendus, ...charges].filter((x) => !x.vu && x.cpt === c).sort(tri)) { s += l.type === 'revenu' ? l.montant : -l.montant; bas = Math.min(bas, s); }
     if (bas < 0 && comptes[c] >= 0) manque[c] = cts(-bas);
   }
   const jours = Math.round((parseJour(fin) - parseJour(jour)) / 864e5) + 1;
-  return { mois, fin, jours, comptes, manquants, total, aPayer, aRecevoir, reste, manque, parJour: reste > 0 ? Math.floor(reste / jours * 100) / 100 : 0,
-    charges, attendus, enveloppes: etatEnveloppes(enveloppes, O, mois), mois_: resumeMois(O, mois) };
+  return { mois, fin, jours, comptes, manquants, total, aPayer, aRecevoir, retard, reserve, avantEnv, reste, manque, parJour: reste > 0 ? Math.floor(reste / jours * 100) / 100 : 0,
+    charges, attendus, enveloppes: env, mois_: resumeMois(O, mois) };
 }
 export const etatEnveloppes = (env, O, mois) => (env || []).map((e) => {
   const depense = Math.max(0, -somme(O.filter((o) => o.date.slice(0, 7) === mois && e.cats.includes(o.cat)).map((o) => o.montant)));
   return { ...e, depense: cts(depense), reste: cts(e.budget - depense) };
 });
+// Actualisation France Travail : à faire à partir du 28, au plus tard le 15 du mois suivant. Renvoie le mois à déclarer, ou null.
+export function actualisation(attendus, jour, faites = {}) {
+  const l = attendus.find((x) => / FRANCE TRAVAIL /.test(` ${x.mot} `)), j = +jour.slice(8), mois = jour.slice(0, 7); if (!l) return null;
+  const m = j >= 28 ? mois : j <= 15 && !l.vu ? plusMois(mois, -1) : null;
+  return m && !faites[m] ? m : null;
+}
 // Les virements entre ses propres comptes ne sont ni des revenus ni des dépenses
 export function resumeMois(O, mois) {
   const l = O.filter((o) => o.date.slice(0, 7) === mois && o.cat !== 'interne'), par = {};

@@ -1,11 +1,12 @@
 import { startStore, ecrire, telecharger, compteGoogle, signIn, signOutNow } from '#store';
-import { COMPTES, CATS, catNom, iso, parseJour, plusMois, nombre, norm, motCle, lireReleve, comparer, bilan, resumeMois, classer, somme, restantes, moisDeFin, tombe, prochain } from './logic.js';
+import { COMPTES, CATS, catNom, iso, parseJour, plusMois, nombre, norm, motCle, lireReleve, comparer, bilan, resumeMois, classer, somme, restantes, moisDeFin, tombe, prochain, actualisation } from './logic.js';
 import { couleur, icone } from './apparence.js';
 
 const $ = (i) => document.getElementById(i);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const F = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
 const eur = (n) => F.format(n || 0).replace('-', '−');
+const signe = (n) => (n > 0 ? 'pos' : n < 0 ? 'neg' : ''); // soldes : vert au-dessus de zéro, rouge en dessous
 const saisi = (n) => (n == null || n === '' ? '' : String(n).replace('.', ','));
 const jourCourt = (k) => parseJour(k).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 const jourLong = (k) => parseJour(k).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -18,7 +19,8 @@ let D = { [OPS]: {}, [POSTES]: {}, [META]: {} }, recu = {}, pret = false;
 let vue = 'accueil', mois = auj().slice(0, 7), cat = 'courses', cpt = 'bourso', dateChoisie = false, dernierResume = '';
 const meta = (k, d) => (D[META][k] ? D[META][k].v : d);
 const soldes = () => meta('soldes', {}), enveloppes = () => meta('enveloppes', []), regles = () => meta('regles', []);
-const calcul = () => bilan({ ops: D[OPS], postes: D[POSTES], soldes: soldes(), enveloppes: enveloppes(), jour: auj() });
+const calcul = () => bilan({ ops: D[OPS], postes: D[POSTES], soldes: soldes(), enveloppes: enveloppes(), jour: auj(), regles: regles() });
+const aDeclarer = (b) => actualisation(b.attendus, auj(), meta('actualisation', {}));
 
 /* ---------- écriture ---------- */
 const enCours = new Map(); // écritures pas encore confirmées : elles priment sur ce que renvoie le serveur
@@ -50,7 +52,7 @@ function resumer() {
   const r = { app: 'budget', schema: 1, mois: b.mois, reste: vide ? null : b.reste, parJour: vide ? null : b.parJour, comptesManquants: b.manquants,
     budgetMois: env.length ? somme(env.map((e) => e.budget)) : null, depenseMois: b.mois_.sorties,
     aVenir: b.charges.filter((c) => !c.vu).map((c) => ({ libelle: c.label, montant: c.montant, date: date(c.jour) })),
-    alertes: [...Object.entries(b.manque).map(([c, v]) => ({ texte: `Il manque ${eur(v)} sur ${COMPTES[c]} pour les prélèvements du mois`, niveau: 'urgent' })), ...(!vide && b.reste < 0 ? [{ texte: `Il manque ${eur(-b.reste)} pour finir le mois`, niveau: 'urgent' }] : []),
+    alertes: [...Object.entries(b.manque).map(([c, v]) => ({ texte: `Il manque ${eur(v)} sur ${COMPTES[c]} pour les prélèvements du mois`, niveau: 'urgent' })), ...(aDeclarer(b) ? [{ texte: `Actualisation France Travail de ${moisNom(aDeclarer(b)).toLowerCase()} à faire`, niveau: 'attention' }] : []), ...(!vide && b.avantEnv < 0 ? [{ texte: `Il manque ${eur(-b.avantEnv)} pour finir le mois`, niveau: 'urgent' }] : []),
       ...b.enveloppes.filter((e) => e.reste < 0).map((e) => ({ texte: `${e.nom} : budget dépassé de ${eur(-e.reste)}`, niveau: 'attention' })),
       ...b.manquants.map((c) => ({ texte: `Solde ${COMPTES[c]} à indiquer`, niveau: 'info' })), ...(nb ? [{ texte: `${nb} ligne${nb > 1 ? 's' : ''} régulière${nb > 1 ? 's' : ''} à confirmer`, niveau: 'info' }] : [])] };
   const t = JSON.stringify(r); if (t === dernierResume) return; dernierResume = t;
@@ -72,7 +74,7 @@ function rendreCats() {
 const ligneOp = (o) => `<button class="li k" data-op="${esc(o.id)}">${icone(o.cat)}<span><b>${esc(o.label || catNom(o.cat))}</b><small>${esc(catNom(o.cat))} · ${esc(COMPTES[o.cpt] || '')}${o.src === 'main' ? ' · saisie' : o.src === 'reprise' ? ' · repris, jour inconnu' : ''}</small></span><span class="m${o.montant > 0 ? ' plus' : ''}">${o.montant > 0 ? '+' : ''}${eur(o.montant)}</span></button>`;
 const quand = (p) => (p.jour ? 'le ' + (p.jour === 1 ? '1er' : p.jour) : 'date à préciser');
 function lignePoste(p, coche) {
-  const st = p.averifier ? 'à confirmer' : p.vu ? (p.type === 'revenu' ? 'reçu' : 'passé') + (p.jour ? ', ' + quand(p) : '') : tombe(p, auj().slice(0, 7)) ? quand(p) : 'prochaine fois en ' + moisNom(prochain(p, auj().slice(0, 7))).toLowerCase();
+  const st = p.averifier ? 'à confirmer' : p.vu ? (p.type === 'revenu' ? 'reçu' : 'passé') + (p.jour ? ', ' + quand(p) : '') : tombe(p, auj().slice(0, 7)) ? quand(p) : (p.une ? 'prévu en ' : 'prochaine fois en ') + moisNom(prochain(p, auj().slice(0, 7))).toLowerCase();
   const m = p.reste ?? restantes(p, auj().slice(0, 7), p.vu), nom = esc(p.label) + (m > 0 ? ` (${m} mensualité${m > 1 ? 's' : ''} restante${m > 1 ? 's' : ''})` : m === 0 ? ' (terminé)' : p.credit ? ' (mensualités à préciser)' : '');
   return `<div class="li${coche ? ' k' : ''}${p.vu ? ' vu' : ''}">${coche ? `<input type="checkbox" data-coche="${esc(p.id)}" aria-label="${esc(p.label)} : ${p.type === 'revenu' ? 'reçu' : 'passé'}"${p.vu ? ' checked' : ''}${p.vu && !p.main ? ' disabled' : ''}>` : ''}<span><b>${nom}</b><small>${st} · ${esc(COMPTES[p.cpt] || 'banque à préciser')}</small></span><span class="m">${p.type === 'revenu' ? '+' : ''}${eur(p.reel ?? p.montant)} <button class="lien" data-poste="${esc(p.id)}" aria-label="Modifier ${esc(p.label)}">${p.averifier ? 'Vérifier' : 'Modifier'}</button></span></div>`;
 }
@@ -80,13 +82,12 @@ function rendre() {
   if (!pret) return;
   const b = calcul(), vide = !Object.keys(b.comptes).length;
   $('hTitre').textContent = `Reste à dépenser d'ici le ${jourCourt(b.fin)}`;
-  const garde = somme(b.enveloppes.filter((e) => e.reste > 0).map((e) => e.reste)); // part du reste déjà promise aux enveloppes
-  $('hReste').textContent = vide ? '–' : eur(b.reste); $('hReste').classList.toggle('neg', b.reste < 0);
+  $('hReste').textContent = vide ? '–' : eur(b.reste); $('hReste').className = 'big ' + (vide ? '' : signe(b.reste));
   $('hSous').textContent = vide ? 'Indique le solde de tes comptes pour commencer.'
-    : (b.reste > 0 ? `Soit ${eur(b.parJour)} par jour pendant ${b.jours} jour${b.jours > 1 ? 's' : ''}.${!garde ? '' : garde <= b.reste ? ` Dont ${eur(garde)} prévus pour tes enveloppes.` : ` Tes enveloppes en demandent encore ${eur(garde)}.`}` : 'Tout ce qui est attendu dépasse ce que tu as sur tes comptes.')
+    : (b.reste > 0 ? `Soit ${eur(b.parJour)} par jour pendant ${b.jours} jour${b.jours > 1 ? 's' : ''}.${b.reserve ? ' Tout ce qui est prévu est déjà déduit, tes enveloppes aussi.' : ' Tout ce qui est prévu est déjà déduit.'}` : b.avantEnv >= 0 ? 'Il ne reste rien en dehors de ce qui est prévu et de tes enveloppes.' : 'Tout ce qui est attendu dépasse ce que tu as sur tes comptes.')
       + (b.manquants.length ? ` ${b.manquants.map((c) => COMPTES[c]).join(' et ')} n'est pas compté.` : '');
   $('hCalc').hidden = vide;
-  $('hCalc').innerHTML = [[b.total, 'sur tes comptes'], [-b.aPayer, 'encore à payer'], [b.aRecevoir, 'encore à recevoir']].map(([n, t]) => `<div><b>${eur(n)}</b><span>${t}</span></div>`).join('');
+  $('hCalc').innerHTML = [[b.total, 'sur tes comptes'], [-b.aPayer, 'encore à payer'], [b.aRecevoir, 'encore à recevoir'], ...(b.reserve ? [[-b.reserve, 'pour tes enveloppes']] : [])].map(([n, t]) => `<div><b class="${signe(n)}">${eur(n)}</b><span>${t}</span></div>`).join('');
   for (const v of ['accueil', 'mois', 'regulier', 'banques']) $('v-' + v).hidden = v !== vue;
   document.querySelectorAll('nav button').forEach((x) => (x.dataset.v === vue ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')));
   ({ accueil: rAccueil, mois: rMois, regulier: rRegulier, banques: rBanques })[vue](b);
@@ -96,18 +97,20 @@ function rAccueil(b) {
   if (!banqueChoisie) { const d = Object.values(D[OPS]).filter((o) => o.src === 'main').sort((a, x) => x.ts - a.ts)[0]; if (d && d.cpt !== cpt) { cpt = d.cpt; rendreCats(); } } // même banque que la dernière saisie
   const conf = Object.values(D[POSTES]).filter((p) => p.averifier).length, tri = Object.values(D[OPS]).filter((o) => o.cat === 'aclasser').length, t = [];
   for (const c of b.manquants) t.push([`Indique ton solde ${COMPTES[c]}`, 'Sans lui, ce compte et ses charges ne sont pas dans le calcul.', `data-solde="${c}"`, 'Indiquer']);
+  if (aDeclarer(b)) t.push([`Fais ton actualisation France Travail de ${moisNom(aDeclarer(b)).toLowerCase()}`, 'Le versement arrive en général le 1er ou le 2 si tout est déclaré dès le 28. Garde tes bulletins de paie sous la main.', 'data-a="actu"', 'C\'est fait']);
+  if (b.retard.length) t.push(['Importe un relevé récent', `${b.retard.map((p) => `${esc(p.label)} (${eur(p.montant)})`).join(', ')} : prévu le mois dernier, pas encore vu. C'est déduit par prudence.`, 'data-v="banques"', 'Importer']);
   if (conf) t.push([`${conf} ligne${conf > 1 ? 's' : ''} régulière${conf > 1 ? 's' : ''} à confirmer`, 'Elles ne sont pas comptées tant que tu ne les as pas validées.', 'data-v="regulier"', 'Vérifier']);
   if (tri) t.push([`${tri} opération${tri > 1 ? 's' : ''} à classer`, 'Tu peux appliquer ton choix à toutes celles du même commerçant.', 'data-a="trier"', 'Classer']);
-  $('urgent').innerHTML = Object.entries(b.manque).map(([c, v]) => `<section class="avis rouge"><h2>Il manque ${eur(v)} sur ${COMPTES[c]}</h2><p>Prélèvements attendus d'ici la fin du mois : ${b.charges.filter((p) => !p.vu && p.cpt === c).map((p) => `${esc(p.label)} ${eur(p.montant)}${p.jour ? ' ' + quand(p) : ''}`).join(', ')}.</p></section>`).join('');
+  $('urgent').innerHTML = Object.entries(b.manque).map(([c, v]) => `<section class="avis rouge"><h2>Il manque ${eur(v)} sur ${COMPTES[c]}</h2><p>Prélèvements attendus d'ici la fin du mois : ${[...b.retard.map((p) => ({ ...p, jour: null })), ...b.charges.filter((p) => !p.vu)].filter((p) => p.cpt === c).map((p) => `${esc(p.label)} ${eur(p.montant)}${p.jour ? ' ' + quand(p) : ''}`).join(', ')}.</p></section>`).join('');
   $('aFaire').innerHTML = t.length ? `<section class="avis"><h2>À compléter</h2><div class="liste">${t.map(([x, y, a, z]) => `<div class="li"><span><b>${x}</b><small>${y}</small></span><button class="lien" ${a}>${z}</button></div>`).join('')}</div></section>` : '';
-  $('envs').innerHTML = b.enveloppes.length ? b.enveloppes.map((e) => `<button class="env${e.reste < 0 ? ' trop' : ''}" data-env="${esc(e.id)}"><div><b class="ci">${icone(e.cats[0])}${esc(e.nom)}</b><span class="r">${e.reste < 0 ? 'dépassé de ' + eur(-e.reste) : 'reste ' + eur(e.reste)}</span></div><i><u style="width:${e.budget > 0 ? Math.min(100, e.depense / e.budget * 100) : e.depense > 0 ? 100 : 0}%${e.reste < 0 ? '' : ';background:' + couleur(e.cats[0])}"></u></i><span class="note">${eur(e.depense)} dépensés sur ${eur(e.budget)}</span></button>`).join('') : '<p class="note">Une enveloppe fixe un budget pour une ou plusieurs catégories, par exemple 150 € de courses.</p>';
+  $('envs').innerHTML = b.enveloppes.length ? b.enveloppes.map((e) => `<button class="env${e.reste < 0 ? ' trop' : ''}" data-env="${esc(e.id)}"><div><b class="ci">${icone(e.cats[0])}${esc(e.nom)}</b><span class="r ${signe(e.reste)}">${e.reste < 0 ? 'dépassé de ' + eur(-e.reste) : 'reste ' + eur(e.reste)}</span></div><i><u style="width:${e.budget > 0 ? Math.min(100, e.depense / e.budget * 100) : e.depense > 0 ? 100 : 0}%${e.reste < 0 ? '' : ';background:' + couleur(e.cats[0])}"></u></i><span class="note">${eur(e.depense)} dépensés sur ${eur(e.budget)}</span></button>`).join('') : '<p class="note">Une enveloppe fixe un budget pour une ou plusieurs catégories, par exemple 150 € de courses.</p>';
   const r = [...b.attendus, ...b.charges].filter((p) => !p.vu);
   $('avenir').innerHTML = r.length ? r.map((p) => lignePoste(p, true)).join('') : '<p class="note">Rien d\'autre n\'est attendu d\'ici la fin du mois parmi tes lignes confirmées.</p>';
 }
 function rMois() {
-  const O = Object.values(D[OPS]), r = resumeMois(O, mois), max = r.parCat[0]?.[1] || 1;
+  const O = Object.values(D[OPS]), r = resumeMois(O, mois), net = Math.round((r.entrees - r.sorties) * 100) / 100, max = r.parCat[0]?.[1] || 1;
   $('mTitre').textContent = moisNom(mois);
-  $('mBilan').innerHTML = `<div class="duo"><p><b style="font-size:26px">${eur(r.sorties)}</b><br><span class="note">dépensés</span></p><p><b style="font-size:26px">${eur(r.entrees)}</b><br><span class="note">reçus</span></p></div><p class="note" style="margin-top:8px">Les virements entre tes comptes ne sont pas comptés.</p>`;
+  $('mBilan').innerHTML = `<div class="duo"><p><b class="${signe(r.entrees)}" style="font-size:26px">${eur(r.entrees)}</b><br><span class="note">reçus</span></p><p><b class="${signe(-r.sorties)}" style="font-size:26px">${eur(-r.sorties)}</b><br><span class="note">dépensés</span></p><p><b class="${signe(net)}" style="font-size:26px">${net > 0 ? '+' : ''}${eur(net)}</b><br><span class="note">balance du mois</span></p></div><p class="note" style="margin-top:8px">Les virements entre tes comptes ne sont pas comptés.</p>`;
   $('mCats').innerHTML = r.parCat.map(([k, v]) => `<button class="env" data-filtre="${k}"><div><span class="ci">${icone(k)}${esc(catNom(k))}</span><b>${eur(v)}</b></div><i><u style="background:${couleur(k)};width:${v / max * 100}%"></u></i></button>`).join('');
   if (!$('mCat').options.length) $('mCat').innerHTML = optCats('', true);
   const q = norm($('mCherche').value), f = $('mCat').value;
@@ -122,7 +125,7 @@ function rRegulier(b) {
 }
 function rBanques(b) {
   $('bComptes').innerHTML = Object.entries(COMPTES).map(([c, n]) => { const s = soldes()[c];
-    return `<div class="li"><span><b>${n}</b><small>${s ? `${s.origine === 'csv' ? 'relevé' : 'solde indiqué'} du ${jourCourt(s.date)} : ${eur(s.montant)}` : 'solde inconnu'}</small></span><span class="m">${s ? eur(b.comptes[c]) : ''} <button class="lien" data-solde="${c}">${s ? 'Corriger' : 'Indiquer'}</button></span></div>`; }).join('');
+    return `<div class="li"><span><b>${n}</b><small>${s ? `${s.origine === 'csv' ? 'relevé' : 'solde indiqué'} du ${jourCourt(s.date)} : ${eur(s.montant)}` : 'solde inconnu'}</small></span><span class="m">${s ? `<span class="${signe(b.comptes[c])}">${eur(b.comptes[c])}</span>` : ''} <button class="lien" data-solde="${c}">${s ? 'Corriger' : 'Indiquer'}</button></span></div>`; }).join('');
   const n = Object.keys(D[OPS]).length; $('bInfo').textContent = `${n} opération${n > 1 ? 's' : ''} enregistrée${n > 1 ? 's' : ''}, synchronisée${n > 1 ? 's' : ''} entre tes appareils.`;
 }
 
@@ -147,22 +150,24 @@ function ouvrirOp(o) {
     const u = sauver(a); if (u) toast('Modification enregistrée', u);
   }, ['Supprimer', () => { const u = sauver([[OPS, o.id, null]]); if (u) toast('Opération supprimée', u); }]);
 }
-function ouvrirPoste(p, type) {
-  const n = !p, mois = auj().slice(0, 7), e = calcul(), vu = p ? [...e.charges, ...e.attendus].some((x) => x.id === p.id && x.vu) : false; p = p || { id: uid(), type, label: '', montant: '', jour: '', cpt: 'bourso', mot: '' };
-  ouvrir(p.averifier ? 'Confirmer cette ligne' : (n ? 'Ajouter ' : 'Modifier ') + (p.type === 'revenu' ? 'un revenu' : 'une charge'), `${p.note ? `<p class="note">${esc(p.note)}</p>` : ''}<label>Nom<input id="dLabel" maxlength="60" value="${esc(p.label)}"></label>
+function ouvrirPoste(p, type, une) {
+  const n = !p, mois = auj().slice(0, 7), e = calcul(), vu = p ? [...e.charges, ...e.attendus].some((x) => x.id === p.id && x.vu) : false; p = p || { id: uid(), type, label: '', montant: '', jour: '', cpt: 'bourso', mot: '', ...(une ? { une, ref: mois } : {}) };
+  ouvrir(une ? 'Ajouter une dépense prévue' : p.averifier ? 'Confirmer cette ligne' : (n ? 'Ajouter ' : 'Modifier ') + (p.type === 'revenu' ? 'un revenu' : 'une charge'), `${p.note ? `<p class="note">${esc(p.note)}</p>` : ''}<label>Nom<input id="dLabel" maxlength="60" value="${esc(p.label)}"></label>
     <div class="duo"><label>Montant (€)<input id="dMontant" inputmode="decimal" value="${saisi(p.montant)}"></label><label>Jour du mois<input id="dJour" type="number" inputmode="numeric" min="1" max="31" value="${p.jour || ''}"></label></div>
-    <div class="duo"><label>Revient<select id="dTous">${[[1, 'chaque mois'], [2, 'tous les 2 mois'], [3, 'tous les 3 mois'], [6, 'tous les 6 mois'], [12, 'tous les ans']].map(([v, x]) => `<option value="${v}"${v === (p.tous || 1) ? ' selected' : ''}>${x}</option>`).join('')}</select></label><label>Prochaine fois<input id="dRef" type="month" placeholder="AAAA-MM" value="${prochain(p, mois)}"></label></div>
+    <div class="duo"><label>Revient<select id="dTous">${[[0, 'une seule fois'], [1, 'chaque mois'], [2, 'tous les 2 mois'], [3, 'tous les 3 mois'], [6, 'tous les 6 mois'], [12, 'tous les ans']].map(([v, x]) => `<option value="${v}"${v === (p.une ? 0 : p.tous || 1) ? ' selected' : ''}>${x}</option>`).join('')}</select></label><label>Mois concerné<input id="dRef" type="month" placeholder="AAAA-MM" value="${prochain(p, mois)}"></label></div>
     <label>Mensualités restantes (facultatif)<input id="dReste" type="number" inputmode="numeric" min="0" max="480" value="${restantes(p, mois, vu) ?? ''}"></label><p class="note">Pour un crédit ou un paiement en plusieurs fois${vu ? ', sans celle de ce mois, déjà passée' : ', celle de ce mois comprise'}. Le nombre baisse tout seul et la ligne s'arrête après la dernière.</p>
     <label>Banque<select id="dCpt">${p.cpt ? '' : '<option value="">À choisir</option>'}${optCpt(p.cpt)}</select></label>
     <label>Mot à repérer dans le relevé (facultatif)<input id="dMot" maxlength="60" value="${esc(p.mot || '')}" placeholder="ex. CANAL"></label><p class="note">Quand ce mot apparaît dans un relevé, la ligne est cochée toute seule pour le mois.</p>`,
   () => {
     const m = nombre(val('dMontant')); if (!val('dLabel') || !m || m < 0) return 'Indique un nom et un montant.'; if (!val('dCpt')) return 'Choisis la banque.';
-    const { averifier, note, fin, tous, ref, ...r } = p, f = +val('dTous'), k = val('dReste') === '' ? null : Math.min(480, Math.max(0, parseInt(val('dReste'), 10) || 0));
-    if (f > 1) { if (!/^\d{4}-\d{2}$/.test(val('dRef'))) return 'Indique le prochain mois, par exemple 2027-01.'; if (k !== null) return 'Le nombre de mensualités ne marche que pour une ligne mensuelle.'; r.tous = f; r.ref = val('dRef'); }
+    const { averifier, note, fin, tous, ref, une, ...r } = p, f = +val('dTous'), k = val('dReste') === '' ? null : Math.min(480, Math.max(0, parseInt(val('dReste'), 10) || 0));
+    if (f !== 1) { if (!/^\d{4}-\d{2}$/.test(val('dRef'))) return 'Indique le prochain mois, par exemple 2027-01.'; if (k !== null) return 'Le nombre de mensualités ne marche que pour une ligne mensuelle.'; r.ref = val('dRef'); if (f) r.tous = f; else { r.une = true; r.fin = r.ref; } }
     if (k !== null) r.fin = k === restantes(p, mois, vu) ? fin : moisDeFin(k, mois, vu);
     const u = sauver([[POSTES, p.id, { ...r, label: val('dLabel'), montant: m, jour: Math.min(31, Math.max(0, parseInt(val('dJour'), 10) || 0)) || null, cpt: val('dCpt'), mot: norm(val('dMot')) }]]);
     if (u) toast(averifier ? 'Ligne confirmée' : 'Ligne enregistrée', u);
   }, n ? null : [p.averifier ? 'Retirer' : 'Supprimer', () => { const u = sauver([[POSTES, p.id, null]]); if (u) toast(`« ${p.label} » supprimé`, u); }], p.averifier ? 'Confirmer' : 'Enregistrer');
+  // Les mensualités n'ont pas de sens pour une dépense unique
+  const l = $('dReste').parentElement, maj = () => { l.hidden = l.nextElementSibling.hidden = val('dTous') !== '1'; if (l.hidden) $('dReste').value = ''; }; $('dTous').onchange = maj; maj();
 }
 function ouvrirEnv(e) {
   const n = !e; e = e || { id: uid(), nom: '', budget: '', cats: [] }; const ailleurs = enveloppes().filter((x) => x.id !== e.id).flatMap((x) => x.cats);
@@ -210,7 +215,8 @@ async function restaurer(f) {
 
 /* ---------- gestes ---------- */
 const ACTIONS = {
-  toutesCats() { toutesCats = true; rendreCats(); }, env: () => ouvrirEnv(), charge: () => ouvrirPoste(null, 'charge'), revenu: () => ouvrirPoste(null, 'revenu'),
+  toutesCats() { toutesCats = true; rendreCats(); }, env: () => ouvrirEnv(), charge: () => ouvrirPoste(null, 'charge'), prevue: () => ouvrirPoste(null, 'charge', true),
+  actu() { const m = aDeclarer(calcul()), u = m && sauver([metaA('actualisation', { ...meta('actualisation', {}), [m]: Date.now() })]); if (u) toast('Actualisation notée', u); }, revenu: () => ouvrirPoste(null, 'revenu'),
   moisPrec() { mois = plusMois(mois, -1); rendre(); }, moisSuiv() { mois = plusMois(mois, 1); rendre(); },
   trier() { const o = Object.values(D[OPS]).filter((x) => x.cat === 'aclasser').sort((a, b) => b.date.localeCompare(a.date))[0]; vue = 'mois'; mois = o.date.slice(0, 7); $('mCat').innerHTML = optCats('aclasser', true); rendre(); $('mOps').scrollIntoView(); },
   fichier: () => $('bFichier').click(), restaurer: () => $('bRestaure').click(), expJson: () => exporter(false), expCsv: () => exporter(true), deconnexion: () => signOutNow(),

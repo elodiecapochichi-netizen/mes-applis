@@ -76,3 +76,23 @@ test('prélèvement rejeté : la charge reste à payer, et le compte à découve
 test('ligne trimestrielle', () => {
   const p = { tous: 3, ref: '2026-10' }; assert.equal(L.tombe(p, '2027-01'), true); assert.equal(L.tombe(p, '2026-12'), false); assert.equal(L.prochain(p, '2026-11'), '2027-01'); assert.equal(L.tombe({}, '2026-12'), true);
 });
+test('enveloppes déduites du reste, sans double compte', () => {
+  const enveloppes = [{ id: 'e', nom: 'E', budget: 100, cats: ['courses'] }], o = { id: 'o', src: 'csv', date: '2026-12-03', montant: -30, cat: 'courses', label: 'Aldi', cpt: 'bourso' };
+  let b = L.bilan({ ...base, enveloppes, ops: { o }, postes: { a: p() } }); assert.equal(b.reserve, 70); assert.equal(b.avantEnv, 460); assert.equal(b.reste, 390);
+  b = L.bilan({ ...base, enveloppes, ops: { o: { ...o, montant: -130 } }, postes: {} }); assert.equal(b.reserve, 0); assert.equal(b.reste, 500);
+  b = L.bilan({ ...base, enveloppes, ops: {}, postes: { a: p({ mot: 'ALDI' }) } }); assert.equal(b.reserve, 60); assert.equal(b.reste, 400);
+});
+test('dépense prévue une seule fois', () => {
+  const u = p({ une: true, ref: '2027-01', fin: '2027-01', mot: '' }), b = (jour) => L.bilan({ ...base, postes: { u }, jour }).aPayer;
+  assert.deepEqual([b('2026-12-25'), b('2027-01-10'), b('2027-03-10')], [0, 40, 0]); assert.equal(L.restantes(u, '2026-12'), null); assert.equal(L.prochain(u, '2027-03'), '2027-01');
+});
+test('rappel d\'actualisation', () => {
+  const l = (vu) => [{ mot: 'FRANCE TRAVAIL', vu }], a = L.actualisation;
+  assert.equal(a(l(true), '2026-12-27'), null); assert.equal(a(l(true), '2026-12-28'), '2026-12'); assert.equal(a(l(false), '2027-01-02'), '2026-12'); assert.equal(a(l(true), '2027-01-02'), null);
+  assert.equal(a(l(false), '2027-01-16'), null); assert.equal(a(l(false), '2027-01-02', { '2026-12': 1 }), null); assert.equal(a([], '2026-12-28'), null);
+});
+test('charge de fin de mois encore déduite le mois suivant tant qu\'aucun relevé ne la couvre', () => {
+  const b = (o) => L.bilan({ ...base, postes: { a: p({ fin: '2026-12' }) }, jour: '2027-01-02', ...o });
+  assert.equal(b().aPayer, 40); assert.equal(b().reste, 460); assert.equal(b({ soldes: { bourso: { montant: 460, date: '2026-12-31', ts: 1 } } }).aPayer, 0);
+  assert.equal(b({ postes: { a: p({ fin: '2026-12', pointe: { '2026-12': 200 } }) } }).aPayer, 40); assert.equal(b({ postes: { a: p({ fin: '2026-12', pointe: { '2026-12': 50 } }) } }).retard.length, 0);
+});
