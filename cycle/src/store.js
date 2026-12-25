@@ -28,7 +28,7 @@ export function startStore(h) {
       snap.forEach((d) => { days[d.id] = d.data(); });
       h.onDays(days, !snap.metadata.fromCache);
     }, fail));
-    unsub.push(onSnapshot(doc(fs, 'users', uid, 'meta', 'cycle'), (s) => h.onSettings(s.exists() ? s.data() : {}), fail));
+    unsub.push(onSnapshot(doc(fs, 'users', uid, 'meta', 'cycle'), { includeMetadataChanges: true }, (s) => h.onSettings(s.exists() ? s.data() : {}, !s.metadata.fromCache), fail));
   });
 }
 

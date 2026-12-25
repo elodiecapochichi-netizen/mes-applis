@@ -19,7 +19,7 @@ const dm = (k) => { const d = parse(k); return (d.getDate() === 1 ? '1er' : d.ge
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-let days = {}, settings = {}, user = null, loaded = false, synced = false;
+let days = {}, settings = {}, user = null, loaded = false, synced = false, settingsSynced = false;
 let shownToday = today(), sel = shownToday, month = sel.slice(0, 7);
 let lastResume = '', noteTimer = null, toastTimer = null;
 
@@ -336,7 +336,7 @@ show(); render();
 
 startStore({
   onUser(u) {
-    if (!u || !user || user.uid !== u.uid) { days = {}; settings = {}; loaded = synced = false; lastResume = ''; }
+    if (!u || !user || user.uid !== u.uid) { days = {}; settings = {}; loaded = synced = settingsSynced = false; lastResume = ''; }
     user = u;
     $('login').hidden = !!u;
     $('app').inert = !u;
@@ -347,9 +347,13 @@ startStore({
     days = d; synced = fresh;
     loaded = loaded || fresh || Object.keys(d).length > 0 || navigator.onLine === false;
     render();
-    if (synced) pushResume();
+    if (synced && settingsSynced) pushResume();
   },
-  onSettings(s) { settings = s || {}; render(); },
+  onSettings(s, fresh) {
+    settings = s || {}; settingsSynced = fresh;
+    render();
+    if (synced && settingsSynced) pushResume();
+  },
   onError(m) { $('loginMsg').textContent = m; if (user) toast(m); },
 });
 $('loginBtn').onclick = () => signIn().catch(() => { $('loginMsg').textContent = "La connexion n'a pas abouti. Réessaie."; });

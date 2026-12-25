@@ -109,3 +109,10 @@ test('libido moyenne par phase, « nulle » comprise', () => {
   d['2026-11-15'] = { flow: null, libido: 3 };
   assert.deepEqual(libidoByPhase(d, analyse(d, '2026-12-20'), '2026-12-20'), { luteale: { days: 2, mean: 0.5 }, ovulation: { days: 1, mean: 3 } });
 });
+
+test('le résumé indique une contraception hormonale', () => {
+  const d = fill(['2026-12-16', 5]);
+  assert.equal(resume(d, '2026-12-25', { contraception: 'pilule' }).hormonal, true);
+  assert.equal(resume(d, '2026-12-25', { contraception: 'sterilet-cuivre' }).hormonal, false);
+  assert.equal(resume(d, '2026-12-25', {}).hormonal, false);
+});
