@@ -20,7 +20,7 @@ function rendre() {
 }
 
 function rendreTuiles(a) {
-  const tuile = (id, nom, gros, petit) => { $(id).innerHTML = nom + (gros ? '<strong' + (gros.length > 8 ? ' class="long"' : '') + '>' + esc(gros) + '</strong>' : '') + '<span class="' + (gros ? '' : 'rien') + '">' + esc(petit) + '</span>'; };
+  const tuile = (id, nom, gros, petit) => { $(id).innerHTML = '<svg class="objet" viewBox="0 0 48 48" aria-hidden="true">' + DEGRADES + OBJETS[id] + '</svg>' + nom + (gros ? '<strong' + (gros.length > 8 ? ' class="long"' : '') + '>' + esc(gros) + '</strong>' : '') + '<span class="' + (gros ? '' : 'rien') + '">' + esc(petit) + '</span>'; };
   const b = resumeBudget(d.budget, a), al = resumeAlcool(d.alcool, a);
   if (!b) tuile('tBudget', 'Budget', '', d.budget ? 'Solde à renseigner' : 'Pas encore de données');
   else if (b.perime) tuile('tBudget', 'Budget', '', 'Nouveau mois à ouvrir');
@@ -30,6 +30,13 @@ function rendreTuiles(a) {
   else tuile('tAlcool', 'Alcool', jours(al.serie), 'sans alcool');
   rendreCycle(resumeCycle(d.cycle, a));
 }
+
+// Petits objets en relief : pièce de monnaie et verre.
+const OBJETS = {
+  tBudget: '<circle cx="24" cy="27" r="18" fill="#a86a00"/><circle cx="24" cy="23" r="18" fill="url(#or)"/><circle cx="24" cy="23" r="13" fill="none" stroke="#b87a08" stroke-width="2"/><path d="M29 17.500a7 7 0 1 0 0 11M16.500 21.500h9M16.500 25h8" fill="none" stroke="#8a5600" stroke-width="2.600" stroke-linecap="round"/><ellipse cx="17" cy="13" rx="6" ry="3" fill="#fff" opacity=".7" transform="rotate(-35 17 13)"/>',
+  tAlcool: '<path d="M13 5h22c2 12-2 20-11 20S11 17 13 5Z" fill="#fff" opacity=".6"/><path d="M12.700 12h22.600c-.300 8-4.300 12-11.300 12s-11-4-11.300-12Z" fill="url(#vin)"/><path d="M24 25v13" stroke="#fff" stroke-width="3.500"/><ellipse cx="24" cy="40" rx="10" ry="3.500" fill="#fff"/><path d="M16 8c-.500 6 .500 10 3 13" fill="none" stroke="#fff" stroke-width="2.500" stroke-linecap="round" opacity=".85"/>',
+};
+const DEGRADES = '<defs><radialGradient id="or" cx=".35" cy=".25"><stop stop-color="#fff3b8"/><stop offset=".5" stop-color="#ffd23f"/><stop offset="1" stop-color="#eda212"/></radialGradient><linearGradient id="vin" x2="1" y2="1"><stop stop-color="#e8386a"/><stop offset="1" stop-color="#8f0f3a"/></linearGradient></defs>';
 
 const jours = (n) => n + ' jour' + (n > 1 ? 's' : '');
 function rendreCycle(c) {
@@ -126,11 +133,17 @@ $('fNotion').onsubmit = async (ev) => {
 $('entrer').onclick = () => connexion().catch(() => { $('loginTxt').textContent = 'La connexion n’a pas abouti. Réessaie.'; });
 $('sortir').onclick = () => deconnexion();
 $('voir').onclick = apercu;
-function apercu() { demo = true; d = { ...vide(), ...exemple(auj()) }; $('login').hidden = true; $('reglages').hidden = true; rendre(); }
+function apercu() { demo = true; $('palettes').hidden = false; d = { ...vide(), ...exemple(auj()) }; $('login').hidden = true; $('reglages').hidden = true; rendre(); }
 
 document.addEventListener('click', (ev) => {
   if (demo && ev.target.closest('a[href^="../"]')) { ev.preventDefault(); message('Dans la vraie appli, ce bouton ouvre l’appli concernée.'); scrollTo(0, 0); }
 });
+
+$('palettes').onclick = (ev) => { // comparaison des styles, en aperçu seulement
+  const b = ev.target.closest('button'); if (!b) return;
+  document.documentElement.dataset.palette = b.dataset.p;
+  for (const x of $('palettes').children) x.setAttribute('aria-pressed', x === b);
+};
 
 let jourAffiche = auj();
 document.addEventListener('visibilitychange', () => {
