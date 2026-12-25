@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#6d8bff">
+<meta name="theme-color" content="#e9eefc" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#0f1335" media="(prefers-color-scheme:dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -16,16 +17,16 @@
     <p class="apercu" id="apercu" hidden>Aperçu avec des données inventées</p>
     <div class="panneau">
       <div class="case date"><h1><span id="jour"></span><b id="quantieme"></b><span id="mois"></span></h1></div>
-      <a class="case rdvs" id="cRdv" href="#gAgenda"></a>
+      <a class="case rdvs" id="cRdv" target="_blank" rel="noopener"></a>
       <a class="case cycle" id="tCycle" href="../cycle/"></a>
-      <a class="case budget" id="tBudget" href="../budget/"></a>
-      <div class="duo"><a class="case taches" id="cTaches" href="#todo"></a><a class="case mails" id="cMails" href="#gMails"></a></div>
+      <a class="case taches" id="cTaches" target="_blank" rel="noopener"></a>
+      <a class="case mails" id="cMails" href="https://mail.google.com/" target="_blank" rel="noopener"></a>
       <a class="case alcool" id="tAlcool" href="../"></a>
+      <div class="case budget"><a id="tBudget" href="../budget/"></a><button id="oeil" aria-pressed="false" hidden></button></div>
     </div>
   </div>
 </header>
 <main class="w">
-  <div class="palettes" id="palettes" role="group" aria-label="Comparer les styles" hidden><button data-p="colore" aria-pressed="true">Coloré</button><button data-p="nuit" aria-pressed="false">Nuit</button><button data-p="clair" aria-pressed="false">Clair</button></div>
   <p class="msg" id="msg" role="status" hidden></p>
   <section id="todo">
     <div class="tete">
@@ -36,7 +37,7 @@
     <div id="liste"></div>
     <div class="pied"><a id="lienNotion" target="_blank" rel="noopener" hidden>Ouvrir dans Notion</a><button class="nu" id="actualiser">Actualiser</button></div>
   </section>
-  <section id="budget" hidden><h2>Budget, 7 prochains jours</h2><div id="budgetListe"></div></section>
+  <details id="budget" hidden><summary>Budget, 7 prochains jours</summary><div id="budgetListe"></div></details>
   <details id="reglages">
     <summary>Réglages</summary>
     <form id="fNotion">

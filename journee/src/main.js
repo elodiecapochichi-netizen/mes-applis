@@ -31,19 +31,34 @@ function arc(r, de, a, couleur, ep, debut = 0, etendue = 360, bout = 'butt') {
 const bille = (r, t, debut = 0, etendue = 360) => { const x = ((debut + etendue * t - 90) * Math.PI) / 180, cx = 50 + r * Math.cos(x), cy = 50 + r * Math.sin(x); return '<circle cx="' + cx + '" cy="' + cy + '" r="8.5" fill="#fff" stroke="#00000026"/><circle cx="' + (cx - 2.5) + '" cy="' + (cy - 3) + '" r="3" fill="#dfe5f7"/>'; };
 const COULEURS = { regles: '#ee3358', folliculaire: '#b9cbff', ovulation: '#141c4d', luteale: '#ffbf1f' };
 
+// Le montant reste masqué : la jauge suffit d'un coup d'œil, l'œil l'affiche quelques secondes.
+const OEIL = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
+let montre = false, minuteur = 0;
+function montrer(v) {
+  montre = v; clearTimeout(minuteur);
+  if (v) minuteur = setTimeout(() => montrer(false), 10000);
+  rendreCaseBudget(resumeBudget(d.budget, auj()));
+}
+function rendreCaseBudget(b) {
+  const utile = b && !b.perime;
+  $('oeil').hidden = !utile;
+  if (!utile) { $('tBudget').innerHTML = 'Budget<span>' + (b ? 'Nouveau mois à ouvrir' : d.budget ? 'Solde à renseigner' : 'Pas encore de données') + '</span>'; return; }
+  const g = (x, k) => arc(42, 0, x, k, 13, -110, 220, 'round'), moins = b.reste < 0;
+  $('tBudget').innerHTML = '<span class="graphe jauge"><svg viewBox="0 1 100 68" aria-hidden="true">' + g(1, 'var(--piste)') + (moins ? g(1, 'var(--jRouge)') : b.part ? g(b.part, 'var(--jBudget)') : '') + '</svg></span>'
+    + (montre ? '<span><b' + (moins ? ' class="negatif"' : '') + '>' + esc(euros(b.reste)) + '</b> ' + (moins ? 'de dépassement' : 'restants') + '<br>' + esc([b.part ? euros(b.depense) + ' dépensés' : '', b.manque ? 'sans ' + b.manque : ''].filter(Boolean).join(', ')) + '</span>' : 'Budget')
+    + (b.alertes.some((x) => x.niveau === 'urgent') ? '<i class="point" role="img" aria-label="Alerte à lire"></i>' : '');
+  $('oeil').innerHTML = OEIL + (montre ? '<path d="M4 4l16 16"/>' : '') + '</svg>';
+  $('oeil').setAttribute('aria-label', 'Afficher le montant'); $('oeil').setAttribute('aria-pressed', montre);
+}
+$('oeil').onclick = () => montrer(!montre);
+
 function rendreCases(a) {
   const b = resumeBudget(d.budget, a), al = resumeAlcool(d.alcool, a), c = resumeCycle(d.cycle, a);
-  if (!b) $('tBudget').innerHTML = rien('Budget', d.budget ? 'Solde à renseigner' : 'Pas encore de données');
-  else if (b.perime) $('tBudget').innerHTML = rien('Budget', 'Nouveau mois à ouvrir');
-  else {
-    const g = (de, x, k) => arc(43, de, x, k, 10, -110, 220, 'round');
-    $('tBudget').innerHTML = 'Budget<div class="graphe jauge"><svg viewBox="0 2 100 66" aria-hidden="true">' + g(0, 1, 'var(--piste)') + (b.reste < 0 ? g(0, 1, 'var(--jRouge)') : b.part ? g(0, b.part, 'var(--jBudget)') : '') + '</svg><div' + (b.reste < 0 ? ' class="negatif"' : '') + '>' + fort(euros(b.reste)) + '<span>' + esc(b.manque ? 'sans ' + b.manque : b.reste < 0 ? 'dépassement' : 'reste ce mois') + '</span></div></div>'
-      + (b.part ? '<span>' + esc(euros(b.depense)) + ' dépensés</span>' : '');
-  }
+  rendreCaseBudget(b);
   if (!c) $('tCycle').innerHTML = rien('Cycle', d.cycle && d.cycle.dernierDebut ? 'À mettre à jour' : 'Pas encore de données');
   else {
     let t = 0; const total = c.bande ? c.bande.reduce((x, [, n]) => x + n, 0) : 0;
-    const anneau = c.bande ? c.bande.map(([p, n]) => arc(41, t / total + 0.004, (t += n) / total - 0.004, COULEURS[p], 12)).join('') : arc(41, 0, 0.9999, 'var(--piste)', 12) + arc(41, 0, c.position * 0.9999, COULEURS.regles, 12);
+    const anneau = c.bande ? c.bande.map(([p, n]) => (p === 'ovulation' ? arc(41, t / total + 0.004, (t + n) / total - 0.004, '#aebbff', 14) : '') + arc(41, t / total + 0.01, (t += n) / total - 0.01, COULEURS[p], p === 'ovulation' ? 10 : 12)).join('') : arc(41, 0, 0.9999, 'var(--piste)', 12) + arc(41, 0, c.position * 0.9999, COULEURS.regles, 12);
     $('tCycle').innerHTML = 'Cycle, jour ' + c.jour + '<div class="graphe"><svg viewBox="0 0 100 100" aria-hidden="true">' + anneau + bille(41, c.position) + '</svg><div>'
       + (c.avant === 0 ? fort('Jour J') + '<span>règles prévues</span>' : fort(Math.abs(c.avant) + ' j') + '<span>' + (c.avant > 0 ? 'avant règles' : 'de retard') + '</span>') + '</div></div>'
       + '<span>' + (c.phase ? '<strong class="long">' + esc(PHASES[c.phase].replace('Phase f', 'F').replace('Phase l', 'L')) + '</strong><br>' + (['folliculaire', 'ovulation', 'luteale'].includes(c.phase) ? 'phase estimée' : '') : '') + '</span>';
@@ -59,7 +74,9 @@ function rendreCases(a) {
   const suivant = (jour.agenda || []).filter((x) => !x.journee && x.debut > Date.now())[0], encours = (jour.agenda || []).find((x) => x.journee || x.fin > Date.now());
   const ev = suivant || encours;
   $('cRdv').innerHTML = !relie ? rien('Agenda', 'À relier dans Réglages') : !jour.agenda ? rien('Agenda', charge ? 'Chargement…' : 'Indisponible') : !ev ? rien('Agenda', 'Plus rien de prévu') : (suivant ? 'Prochain rendez-vous' : 'En ce moment') + fort(horaire(ev, a)) + '<span class="titre">' + esc(ev.titre) + '</span>';
-  $('cTaches').innerHTML = '<div class="graphe petit"><svg viewBox="0 0 100 100" aria-hidden="true">' + arc(42, 0, 0.9999, 'var(--piste)', 13) + (r.faites ? arc(42, 0, (r.faites / r.total) * 0.9999, 'var(--jTaches)', 13, 0, 360, 'round') : '') + '</svg><div><strong>' + (r.total ? r.total - r.faites : '–') + '</strong></div></div>à faire';
+  $('cTaches').innerHTML = '<div class="graphe petit"><svg viewBox="0 0 100 100" aria-hidden="true">' + arc(42, 0, 0.9999, 'var(--piste)', 13) + (r.faites ? arc(42, 0, (r.faites / r.total) * 0.9999, 'var(--jTaches)', 13, 0, 360, 'round') : '') + '</svg><div><strong>' + (r.total ? r.total - r.faites : '–') + '</strong></div></div><span>à faire</span>';
+  $('cRdv').href = relie ? 'https://calendar.google.com/calendar/r/day/' + a.split('-').map(Number).join('/') : '#reglages';
+  $('cTaches').href = relie ? lienSur(jour.notion && jour.notion.lien, NOTION) || 'https://www.notion.so/' : '#reglages';
   $('cMails').innerHTML = '<div class="graphe petit"><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="8" y="22" width="84" height="60" rx="14" fill="#fff"/><path d="M13 32l37 28 37-28" fill="none" stroke="#a06be0" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span><b>' + (d.mails ? d.mails.length : '–') + '</b> mail' + (d.mails && d.mails.length < 2 ? '' : 's') + '</span>';
 }
 
@@ -69,12 +86,13 @@ const ligne = (l) => {
   return '<li class="' + (l.faite ? 'faite' : '') + '"' + marge + '><label><input type="checkbox" data-id="' + esc(l.id) + '"' + (l.faite ? ' checked' : '') + '><span>' + esc(l.texte) + '</span></label></li>';
 };
 
+const NOTION = /^https:\/\/(www\.|app\.)?notion\.(so|com)\//;
 const lienSur = (u, motif) => (u && motif.test(u) ? u : '');
 function rendreTaches() {
   $('bAuj').setAttribute('aria-pressed', !demain); $('bDem').setAttribute('aria-pressed', demain);
   const date = dateVue(), t = d.taches[date] || {}, n = t.notion, relie = demo || !!d.reglages.passerelle, mails = demain ? [] : d.mails || [];
   $('actualiser').hidden = demo || !relie; $('actualiser').disabled = charge; $('actualiser').textContent = charge ? 'Actualisation…' : 'Actualiser';
-  const lien = lienSur(n && n.lien, /^https:\/\/(www\.|app\.)?notion\.(so|com)\//);
+  const lien = lienSur(n && n.lien, NOTION);
   $('lienNotion').hidden = !lien; if (lien) $('lienNotion').href = lien;
   if (!relie) { $('liste').innerHTML = ''; $('etat').textContent = 'Ton agenda, ta to-do Notion et tes mails ne sont pas encore reliés. L’adresse se colle dans Réglages, en bas.'; return; }
   const r = rangerTaches((n && n.lignes) || []), agenda = t.agenda || [];
@@ -137,28 +155,24 @@ $('fNotion').onsubmit = async (ev) => {
 $('entrer').onclick = () => connexion().catch(() => { $('loginTxt').textContent = 'La connexion n’a pas abouti. Réessaie.'; });
 $('sortir').onclick = () => deconnexion();
 $('voir').onclick = apercu;
-function apercu() { demo = true; $('palettes').hidden = false; d = { ...vide(), ...exemple(auj()) }; $('login').hidden = true; $('reglages').hidden = true; rendre(); }
+function apercu() { demo = true; d = { ...vide(), ...exemple(auj()) }; $('login').hidden = true; $('reglages').hidden = true; rendre(); }
 
-document.addEventListener('click', (ev) => {
-  if (demo && ev.target.closest('a[href^="../"]')) { ev.preventDefault(); message('Dans la vraie appli, ce bouton ouvre l’appli concernée.'); scrollTo(0, 0); }
+// Chaque case ouvre son appli. Mon budget peut ne pas être encore en ligne : on le dit plutôt que d'ouvrir une page d'erreur.
+document.querySelector('.panneau').addEventListener('click', async (ev) => {
+  const l = ev.target.closest('a'); if (!l) return;
+  if (l.getAttribute('href') === '#reglages') { ev.preventDefault(); $('reglages').open = true; $('reglages').scrollIntoView(); return; }
+  if (l.id !== 'tBudget') return;
+  ev.preventDefault();
+  const absente = window.__APERCU__ || await fetch(l.href, { method: 'HEAD' }).then((r) => r.status === 404, () => false);
+  if (absente) message('Mon budget n’est pas encore en ligne. Cette case l’ouvrira dès qu’il le sera.'); else location.href = l.href;
 });
-
-$('palettes').onclick = (ev) => { // comparaison des styles, en aperçu seulement
-  const b = ev.target.closest('button'); if (!b) return;
-  document.documentElement.dataset.style = b.dataset.p;
-  for (const x of $('palettes').children) x.setAttribute('aria-pressed', x === b);
-};
-
-// Les cases Agenda, À faire et Mails renvoient à la liste du jour.
-document.querySelector('.panneau').addEventListener('click', (ev) => {
-  const l = ev.target.closest('a[href^="#"]'); if (!l) return;
-  ev.preventDefault(); if (demain) vue(false);
-  (document.querySelector(l.getAttribute('href')) || $('todo')).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
-});
+if (window.__APERCU__) for (const id of ['tCycle', 'tAlcool']) { // l'aperçu est hébergé ailleurs que les applis
+  $(id).href = new URL($(id).getAttribute('href'), 'https://elodiecapochichi-netizen.github.io/mes-applis/journee/'); $(id).target = '_blank'; $(id).rel = 'noopener';
+}
 
 let jourAffiche = auj();
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return;
+  if (document.hidden) { montrer(false); $('budget').open = false; return; }
   if (auj() !== jourAffiche) { jourAffiche = auj(); demain = false; }
   rendre(); actualiser();
 });
