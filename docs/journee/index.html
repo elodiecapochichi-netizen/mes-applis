@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e9eefc" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#0f1335" media="(prefers-color-scheme:dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Ma journée</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="w">
+    <p class="apercu" id="apercu" hidden>Aperçu avec des données inventées</p>
+    <div class="panneau">
+      <div class="case date"><h1><span id="jour"></span><b id="quantieme"></b><span id="mois"></span></h1></div>
+      <a class="case rdvs" id="cRdv" target="_blank" rel="noopener"></a>
+      <a class="case cycle" id="tCycle" href="../cycle/"></a>
+      <a class="case taches" id="cTaches" target="_blank" rel="noopener"></a>
+      <a class="case mails" id="cMails" href="https://mail.google.com/" target="_blank" rel="noopener"></a>
+      <a class="case alcool" id="tAlcool" href="../"></a>
+      <div class="case budget"><a id="tBudget" href="../budget/"></a><button id="oeil" aria-pressed="false" hidden></button></div>
+    </div>
+  </div>
+</header>
+<main class="w">
+  <p class="msg" id="msg" role="status" hidden></p>
+  <section id="todo">
+    <div class="tete">
+      <h2>À faire</h2>
+      <div class="seg" role="group" aria-label="Jour affiché"><button id="bAuj" aria-pressed="true">Aujourd’hui</button><button id="bDem" aria-pressed="false">Demain</button></div>
+    </div>
+    <p class="etat" id="etat"></p>
+    <div id="liste"></div>
+    <div class="pied"><a id="lienNotion" target="_blank" rel="noopener" hidden>Ouvrir dans Notion</a><button class="nu" id="actualiser">Actualiser</button></div>
+  </section>
+  <details id="budget" hidden><summary>Budget, 7 prochains jours</summary><div id="budgetListe"></div></details>
+  <details id="reglages">
+    <summary>Réglages</summary>
+    <form id="fNotion">
+      <label for="url">Adresse de la passerelle (Notion, agenda, mails)</label>
+      <input id="url" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec">
+      <button>Enregistrer</button>
+      <p class="etat" id="urlEtat" role="status"></p>
+    </form>
+    <p class="etat" id="qui"></p>
+    <button id="sortir" hidden>Se déconnecter</button>
+  </details>
+</main>
+<div class="login" id="login" hidden>
+  <h2>Ma journée</h2>
+  <p id="loginTxt">Connecte-toi avec le même compte Google que tes autres applis.</p>
+  <button id="entrer">Se connecter avec Google</button>
+  <button class="nu" id="voir">Voir un aperçu</button>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
