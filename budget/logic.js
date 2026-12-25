@@ -1,6 +1,6 @@
 // Règles de calcul de l'appli budget : aucune dépendance à l'écran ni au stockage.
 // Opération : {id,date,label,montant(signé),cat,cpt,src:'main'|'csv'|'reprise',brut?,dateBanque?,ts}
-// Poste (charge ou revenu régulier) : {id,type,label,montant,jour,cpt,mot,averifier,pointe:{'AAAA-MM':ts}}
+// Poste (charge ou revenu régulier) : {id,type,label,montant,jour,cpt,mot,averifier,pointe:{'AAAA-MM':ts},fin?:'AAAA-MM' (dernier mois),credit?}
 
 export const COMPTES = { bourso: 'BoursoBank', hello: 'Hello Bank' };
 export const CATS = [
@@ -169,10 +169,17 @@ function pasEncoreAuSolde(op, s) {
   if (op.src !== 'main') return false;
   return s.origine === 'csv' ? op.date >= plusJours(s.date, -7) : op.ts > s.ts;
 }
+const rangMois = (m) => { const [y, x] = m.split('-').map(Number); return y * 12 + x - 1; };
+// Mensualités encore à payer, celle du mois comprise tant qu'elle n'est pas passée ; null sans date de fin
+export const restantes = (p, mois, vu) => (p.fin ? Math.max(0, rangMois(p.fin) - rangMois(mois) + (vu ? 0 : 1)) : null);
+export const moisDeFin = (n, mois, vu) => { const r = rangMois(mois) + n - (vu ? 0 : 1); return `${Math.floor(r / 12)}-${String(r % 12 + 1).padStart(2, '0')}`; };
+// Jour de prélèvement : celui indiqué, sinon celui du dernier passage repéré dans un relevé
+const jourVu = (p, ops) => { const d = ops.filter((x) => x.src === 'csv' && correspond(p, x)).map((x) => x.date).sort().pop(); return d ? +d.slice(8) : null; };
+const correspond = (p, x) => !!p.mot && Math.sign(x.montant) === (p.type === 'revenu' ? 1 : -1) && (' ' + norm((x.brut || '') + ' ' + x.label) + ' ').includes(' ' + p.mot + ' ');
 export function etatPoste(p, mois, ops) {
   if (p.pointe && p.pointe[mois]) return { vu: true, ts: p.pointe[mois], main: true };
   if (p.mot) {
-    const o = ops.filter((x) => x.date.slice(0, 7) === mois && Math.sign(x.montant) === (p.type === 'revenu' ? 1 : -1) && (' ' + norm((x.brut || '') + ' ' + x.label) + ' ').includes(' ' + p.mot + ' '));
+    const o = ops.filter((x) => x.date.slice(0, 7) === mois && correspond(p, x));
     if (o.length) return { vu: true, montant: Math.abs(somme(o.map((x) => x.montant))) };
   }
   return { vu: false };
@@ -187,8 +194,8 @@ export function bilan({ ops, postes, soldes, enveloppes, jour }) {
   }
   const attendus = [], charges = [];
   for (const p of Object.values(postes)) {
-    if (p.averifier) continue;
-    const e = etatPoste(p, mois, O), l = { ...p, ...e, montant: p.montant, reel: e.montant };
+    if (p.averifier || (p.fin && p.fin < mois)) continue;
+    const e = etatPoste(p, mois, O), l = { ...p, ...e, montant: p.montant, reel: e.montant, jour: p.jour || jourVu(p, O), reste: restantes(p, mois, e.vu) };
     l.compte = !manquants.includes(p.cpt);
     (p.type === 'revenu' ? attendus : charges).push(l);
     // coché après le dernier solde connu : l'argent a bougé, le solde pas encore

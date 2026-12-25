@@ -43,3 +43,15 @@ test('reprise : rapprochée sur le mois, sans toucher au solde', () => {
   const x = L.comparer(L.lireReleve(csv, []).ops, 'bourso', { r1: m }); assert.deepEqual(x.rapprochees, ['r1']);
   const b = L.bilan({ ops: { r1: m }, postes: {}, soldes: { bourso: { montant: 100, date: '2026-12-01', ts: 1 } }, enveloppes: [], jour: '2026-12-05' }); assert.equal(b.total, 100);
 });
+test('mensualités restantes : baissent seules, puis la ligne s\'arrête', () => {
+  assert.equal(L.moisDeFin(1, '2026-12', false), '2026-12'); assert.equal(L.moisDeFin(3, '2026-12', true), '2027-03'); assert.equal(L.moisDeFin(0, '2026-12', false), '2026-11');
+  const p = { id: 'p', type: 'charge', label: 'Crédit', montant: 50, jour: null, cpt: 'bourso', mot: '', fin: '2027-01' };
+  assert.equal(L.restantes(p, '2026-12', false), 2); assert.equal(L.restantes(p, '2026-12', true), 1); assert.equal(L.restantes({}, '2026-12'), null);
+  const b = (jour) => L.bilan({ ops: {}, postes: { p }, soldes: { bourso: { montant: 100, date: '2026-12-01', ts: 1 } }, enveloppes: [], jour });
+  assert.equal(b('2027-01-10').aPayer, 50); assert.equal(b('2027-02-10').aPayer, 0);
+});
+test('jour repris du relevé quand il manque', () => {
+  const o = { a: { id: 'a', date: '2026-11-07', label: 'Canal', brut: 'PRLV CANAL', montant: -30, cpt: 'bourso', src: 'csv' } };
+  const b = L.bilan({ ops: o, postes: { p: { id: 'p', type: 'charge', label: 'C', montant: 30, jour: null, cpt: 'bourso', mot: 'CANAL' } }, soldes: {}, enveloppes: [], jour: '2026-12-02' });
+  assert.equal(b.charges[0].jour, 7); assert.equal(b.charges[0].vu, false);
+});

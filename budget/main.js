@@ -1,5 +1,5 @@
 import { startStore, ecrire, telecharger, compteGoogle, signIn, signOutNow } from '#store';
-import { COMPTES, CATS, catNom, iso, parseJour, plusMois, nombre, norm, motCle, lireReleve, comparer, bilan, resumeMois, classer, somme } from './logic.js';
+import { COMPTES, CATS, catNom, iso, parseJour, plusMois, nombre, norm, motCle, lireReleve, comparer, bilan, resumeMois, classer, somme, restantes, moisDeFin } from './logic.js';
 import { couleur, icone } from './apparence.js';
 
 const $ = (i) => document.getElementById(i);
@@ -72,8 +72,9 @@ function rendreCats() {
 const ligneOp = (o) => `<button class="li k" data-op="${esc(o.id)}">${icone(o.cat)}<span><b>${esc(o.label || catNom(o.cat))}</b><small>${esc(catNom(o.cat))} · ${esc(COMPTES[o.cpt] || '')}${o.src === 'main' ? ' · saisie' : o.src === 'reprise' ? ' · repris, jour inconnu' : ''}</small></span><span class="m${o.montant > 0 ? ' plus' : ''}">${o.montant > 0 ? '+' : ''}${eur(o.montant)}</span></button>`;
 const quand = (p) => (p.jour ? 'le ' + (p.jour === 1 ? '1er' : p.jour) : 'date à préciser');
 function lignePoste(p, coche) {
-  const st = p.averifier ? 'à confirmer' : p.vu ? (p.type === 'revenu' ? 'reçu' : 'passé') : quand(p);
-  return `<div class="li${coche ? ' k' : ''}${p.vu ? ' vu' : ''}">${coche ? `<input type="checkbox" data-coche="${esc(p.id)}" aria-label="${esc(p.label)} : ${p.type === 'revenu' ? 'reçu' : 'passé'}"${p.vu ? ' checked' : ''}${p.vu && !p.main ? ' disabled' : ''}>` : ''}<span><b>${esc(p.label)}</b><small>${st} · ${esc(COMPTES[p.cpt] || 'banque à préciser')}</small></span><span class="m">${p.type === 'revenu' ? '+' : ''}${eur(p.reel ?? p.montant)} <button class="lien" data-poste="${esc(p.id)}" aria-label="Modifier ${esc(p.label)}">${p.averifier ? 'Vérifier' : 'Modifier'}</button></span></div>`;
+  const st = p.averifier ? 'à confirmer' : p.vu ? (p.type === 'revenu' ? 'reçu' : 'passé') + (p.jour ? ', ' + quand(p) : '') : quand(p);
+  const m = p.reste ?? restantes(p, auj().slice(0, 7), p.vu), nom = esc(p.label) + (m > 0 ? ` (${m} mensualité${m > 1 ? 's' : ''} restante${m > 1 ? 's' : ''})` : m === 0 ? ' (terminé)' : p.credit ? ' (mensualités à préciser)' : '');
+  return `<div class="li${coche ? ' k' : ''}${p.vu ? ' vu' : ''}">${coche ? `<input type="checkbox" data-coche="${esc(p.id)}" aria-label="${esc(p.label)} : ${p.type === 'revenu' ? 'reçu' : 'passé'}"${p.vu ? ' checked' : ''}${p.vu && !p.main ? ' disabled' : ''}>` : ''}<span><b>${nom}</b><small>${st} · ${esc(COMPTES[p.cpt] || 'banque à préciser')}</small></span><span class="m">${p.type === 'revenu' ? '+' : ''}${eur(p.reel ?? p.montant)} <button class="lien" data-poste="${esc(p.id)}" aria-label="Modifier ${esc(p.label)}">${p.averifier ? 'Vérifier' : 'Modifier'}</button></span></div>`;
 }
 function rendre() {
   if (!pret) return;
@@ -114,8 +115,8 @@ function rMois() {
 }
 function rRegulier(b) {
   for (const [t, el, l] of [['charge', 'rCharges', b.charges], ['revenu', 'rRevenus', b.attendus]]) {
-    const v = Object.values(D[POSTES]).filter((p) => p.averifier && p.type === t);
-    $(el).innerHTML = (v.length ? '<div class="jour">À confirmer, pas encore compté</div>' + v.map((p) => lignePoste(p)).join('') + (l.length ? '<div class="jour">Confirmé</div>' : '') : '') + l.map((p) => lignePoste(p, true)).join('') || '<p class="note">Rien pour le moment.</p>';
+    const v = Object.values(D[POSTES]).filter((p) => p.averifier && p.type === t), f = Object.values(D[POSTES]).filter((p) => !p.averifier && p.type === t && p.fin && p.fin < b.mois);
+    $(el).innerHTML = (v.length ? '<div class="jour">À confirmer, pas encore compté</div>' + v.map((p) => lignePoste(p)).join('') + (l.length ? '<div class="jour">Confirmé</div>' : '') : '') + l.map((p) => lignePoste(p, true)).join('') + (f.length ? '<div class="jour">Terminé</div>' + f.map((p) => lignePoste(p)).join('') : '') || '<p class="note">Rien pour le moment.</p>';
   }
 }
 function rBanques(b) {
@@ -146,14 +147,17 @@ function ouvrirOp(o) {
   }, ['Supprimer', () => { const u = sauver([[OPS, o.id, null]]); if (u) toast('Opération supprimée', u); }]);
 }
 function ouvrirPoste(p, type) {
-  const n = !p; p = p || { id: uid(), type, label: '', montant: '', jour: '', cpt: 'bourso', mot: '' };
+  const n = !p, mois = auj().slice(0, 7), e = calcul(), vu = p ? [...e.charges, ...e.attendus].some((x) => x.id === p.id && x.vu) : false; p = p || { id: uid(), type, label: '', montant: '', jour: '', cpt: 'bourso', mot: '' };
   ouvrir(p.averifier ? 'Confirmer cette ligne' : (n ? 'Ajouter ' : 'Modifier ') + (p.type === 'revenu' ? 'un revenu' : 'une charge'), `${p.note ? `<p class="note">${esc(p.note)}</p>` : ''}<label>Nom<input id="dLabel" maxlength="60" value="${esc(p.label)}"></label>
     <div class="duo"><label>Montant par mois (€)<input id="dMontant" inputmode="decimal" value="${saisi(p.montant)}"></label><label>Jour du mois<input id="dJour" type="number" inputmode="numeric" min="1" max="31" value="${p.jour || ''}"></label></div>
+    <label>Mensualités restantes (facultatif)<input id="dReste" type="number" inputmode="numeric" min="0" max="480" value="${restantes(p, mois, vu) ?? ''}"></label><p class="note">Pour un crédit ou un paiement en plusieurs fois${vu ? ', sans celle de ce mois, déjà passée' : ', celle de ce mois comprise'}. Le nombre baisse tout seul et la ligne s'arrête après la dernière.</p>
     <label>Banque<select id="dCpt">${p.cpt ? '' : '<option value="">À choisir</option>'}${optCpt(p.cpt)}</select></label>
     <label>Mot à repérer dans le relevé (facultatif)<input id="dMot" maxlength="60" value="${esc(p.mot || '')}" placeholder="ex. CANAL"></label><p class="note">Quand ce mot apparaît dans un relevé, la ligne est cochée toute seule pour le mois.</p>`,
   () => {
     const m = nombre(val('dMontant')); if (!val('dLabel') || !m || m < 0) return 'Indique un nom et un montant.'; if (!val('dCpt')) return 'Choisis la banque.';
-    const { averifier, note, ...r } = p; const u = sauver([[POSTES, p.id, { ...r, label: val('dLabel'), montant: m, jour: Math.min(31, Math.max(0, parseInt(val('dJour'), 10) || 0)) || null, cpt: val('dCpt'), mot: norm(val('dMot')) }]]);
+    const { averifier, note, fin, ...r } = p, k = val('dReste') === '' ? null : Math.min(480, Math.max(0, parseInt(val('dReste'), 10) || 0));
+    if (k !== null) r.fin = k === restantes(p, mois, vu) ? fin : moisDeFin(k, mois, vu);
+    const u = sauver([[POSTES, p.id, { ...r, label: val('dLabel'), montant: m, jour: Math.min(31, Math.max(0, parseInt(val('dJour'), 10) || 0)) || null, cpt: val('dCpt'), mot: norm(val('dMot')) }]]);
     if (u) toast(averifier ? 'Ligne confirmée' : 'Ligne enregistrée', u);
   }, n ? null : [p.averifier ? 'Retirer' : 'Supprimer', () => { const u = sauver([[POSTES, p.id, null]]); if (u) toast(`« ${p.label} » supprimé`, u); }], p.averifier ? 'Confirmer' : 'Enregistrer');
 }
