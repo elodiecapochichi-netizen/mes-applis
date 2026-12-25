@@ -1,5 +1,5 @@
 @font-face{font-family:Figtree;src:url(fonts/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
-:root{color-scheme:light dark;--night:#1c2458;--bg:light-dark(#fff,#0e1230);--ink:light-dark(#171c42,#eef0ff);--mute:light-dark(#5b608a,#a9afda);--line:light-dark(#d9dcee,#333a70);--soft:light-dark(#eff0fa,#1c2250);
+:root{color-scheme:light dark;--night:light-dark(#4a66dc,#3f58c6);--bg:light-dark(#fff,#171d48);--ink:light-dark(#171c42,#eef0ff);--mute:light-dark(#5b608a,#a9afda);--line:light-dark(#d5dcf5,#434d92);--soft:light-dark(#eef2ff,#28306a);
 --red:light-dark(#d3224a,#f0476b);--red1:light-dark(#f58ea4,#a83a5c);--red3:light-dark(#96102f,#ff7d97);--on3:light-dark(#fff,#2a0713);--on1:light-dark(#3d0714,#fff);--mint:light-dark(#0f8f78,#4fdcc0);--mintbg:light-dark(#d3f4ec,#164a4c);--amber:light-dark(#ffc24a,#ffc24a);--amberInk:#3a2600}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -24,23 +24,23 @@ textarea{display:block;resize:vertical}
 .sample{display:none;background:#ffc24a;color:#3a2600;text-align:center;font-size:14px;font-weight:600;padding:8px 16px}
 .demo .sample{display:block}.demo .real{display:none}
 
-.hero{background:var(--night);color:#fff;padding:calc(22px + env(safe-area-inset-top,0px)) 16px 24px;text-align:center}
+.hero{background:linear-gradient(#5874e6,var(--night) 45%);color:#fff;padding:calc(22px + env(safe-area-inset-top,0px)) 16px 24px;text-align:center}
 .dial{position:relative;width:min(100%,340px);margin:0 auto}
 .dial svg{display:block;width:100%;overflow:visible}
-.bead{fill:#4a549b;stroke:#4a549b;stroke-width:2}
-.bead.regles{fill:#ff5474;stroke:#ff5474}.bead.folliculaire{fill:#93a5ff;stroke:#93a5ff}.bead.ovulation{fill:#58e0c5;stroke:#58e0c5}.bead.luteale{fill:#ffb45e;stroke:#ffb45e}
-.bead.next{fill:#1c2458}
+.bead{stroke:none}
+.bead:not([fill]){fill:#334ab4;stroke:#8ea4f5;stroke-width:2}
+.bead.next.regles{stroke:#ff9db0}.bead.next.folliculaire{stroke:#d5e0ff}.bead.next.ovulation{stroke:#74f3d8}.bead.next.luteale{stroke:#ffca80}
 .now{fill:none;stroke:#fff;stroke-width:3.5}
 .mid{position:absolute;inset:19%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
 .mid h1{font-size:44px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
 #line{font-size:18px;font-weight:600;line-height:1.25}
-#small{font-size:14px;color:#c9cef5}
+#small{font-size:14px;color:#eef2ff}
 .legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px;margin-top:16px;font-size:14px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{width:13px;height:13px;border-radius:50%;flex:none}
-.hero .regles{background:#ff5474}.hero .folliculaire{background:#93a5ff}.hero .ovulation{background:#58e0c5}.hero .luteale{background:#ffb45e}.hero .hors{background:#aab2e8}.hero i.n{border:3px solid #fff}
+.hero .regles{background:#ff5474}.hero .folliculaire{background:#c3d3ff}.hero .ovulation{background:#58e0c5}.hero .luteale{background:#ffb45e}.hero .hors{background:#aab2e8}.hero i.n{border:3px solid #fff}
 .phase{width:max-content;max-width:100%;margin:16px auto 0;padding:6px 16px;border-radius:20px;color:#171c42;font-weight:700}
-.basis{font-size:14px;color:#c9cef5;margin-top:8px}
+.basis{font-size:14px;color:#eef2ff;margin-top:8px}
 #first{margin-top:14px}#first button{background:#ff5474;color:#2a0713}
 
 .ask{background:light-dark(#ffe3e8,#43163a);margin:16px 0 0;padding:18px!important;border-radius:20px}
@@ -114,7 +114,7 @@ dialog .note{min-height:1.5em;margin-bottom:10px}
 .toast.show{visibility:visible;opacity:1}
 .toast button{background:none;text-decoration:underline;min-height:32px;padding:0 4px}
 .login{position:fixed;inset:0;z-index:9;background:var(--night);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
-.login h1{font-size:44px;font-weight:800}.login p{max-width:34ch}.login button{background:#fff;color:#1c2458;font-size:17px;padding:0 22px}
+.login h1{font-size:44px;font-weight:800}.login p{max-width:34ch}.login button{background:#fff;color:#2a3f9f;font-size:17px;padding:0 22px}
 @media(prefers-reduced-motion:no-preference){button,.sw input::after{transition:background .15s,left .15s}.toast{transition:opacity .2s}}
 h3 small,h4 small{font-size:14px;font-weight:400;color:var(--mute);margin-left:6px}
 .phases{display:grid;gap:12px}
@@ -124,3 +124,20 @@ h3 small,h4 small{font-size:14px;font-weight:400;color:var(--mute);margin-left:6
 .phases .row+.row{margin-top:6px}.phases .row.s i{background:var(--c)}.phases .note{margin:0}
 .fld{display:grid;gap:4px;font-size:14px;margin-top:14px}.fld select{font-size:16px}
 @media(max-width:374px){.five button,.four button{font-size:12px;padding:8px 0;letter-spacing:-.02em}.five{gap:4px}.drops i{width:11px;height:11px}}
+
+/* Relief : lumière en haut, ombre en bas, touche enfoncée quand elle est choisie */
+:root{--up:inset 0 2px 1px light-dark(#ffffffd9,#ffffff24),inset 0 -3px 3px light-dark(#5a74d62e,#00000047),0 3px 6px light-dark(#2f479e33,#00000059);--down:inset 0 3px 6px #0000004d,inset 0 -1px 0 #ffffff40;--gloss:linear-gradient(#ffffff59,#fff0 48%,#0000001f)}
+section button:not(.cal button),dialog button,.ask button,#first button,.login button{box-shadow:var(--up)}
+section button:active,dialog button:active,[aria-pressed=true]{box-shadow:var(--down)!important;transform:translateY(1px)}
+.main,#first button{background-image:linear-gradient(#ffffff2e,#fff0 55%)}
+.drops i:not(.no){background-image:radial-gradient(circle at 35% 40%,#ffffffb3,#fff0 45%);box-shadow:0 1px 2px #0000004d}
+.cal button:not(:disabled):not(.sp):not(.pr){box-shadow:var(--up)}
+.cal .b1,.cal .b2,.cal .b3{background-image:linear-gradient(#ffffff33,#fff0 50%,#00000014)}
+.cal button.t{outline:3px solid var(--ink);outline-offset:2px;box-shadow:var(--up)}
+.row .t{box-shadow:inset 0 2px 4px #0000002e}.row.s .t{box-shadow:none}
+.row i{background-image:var(--gloss)!important}.row.s i{box-shadow:0 2px 4px #00000033}
+.ask,.phases article{box-shadow:var(--up)}
+.phase{box-shadow:inset 0 2px 1px #ffffff99,inset 0 -3px 4px #0000002e,0 4px 8px #17246e66}
+.legend i:not(.n,.pr,.pf,.sp){background-image:radial-gradient(circle at 35% 30%,#ffffffcc,#fff0 50%)}
+.sw input{box-shadow:inset 0 3px 6px #00000040}.sw input::after{box-shadow:0 2px 4px #00000059}
+textarea,.two input,.fld select{box-shadow:inset 0 2px 4px light-dark(#2f479e24,#0000004d)}

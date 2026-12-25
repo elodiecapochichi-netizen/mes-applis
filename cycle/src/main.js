@@ -104,7 +104,8 @@ function renderRing(a, t) {
       if (future) c += ' next';
       if (k === t) s += '<circle class="now" cx="' + x + '" cy="' + y + '" r="' + (size + 5).toFixed(1) + '"/>';
     }
-    s += '<circle class="' + c + '" cx="' + x + '" cy="' + y + '" r="' + size.toFixed(1) + '"/>';
+    const full = !c.endsWith(' next');
+    s += '<circle class="' + c + '"' + (full && ph ? ' fill="url(#g-' + ph + ')" filter="url(#sh)"' : '') + ' cx="' + x + '" cy="' + y + '" r="' + size.toFixed(1) + '"/>';
   }
   $('ring').innerHTML = s;
 }
