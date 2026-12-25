@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mon cycle</title>
+<meta name="description" content="Journal personnel du cycle menstruel.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1c2458">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="login" id="login" hidden>
+  <h1>Mon cycle</h1>
+  <p>Connecte-toi avec ton compte Google pour retrouver tes données sur ton téléphone et ton ordi. Toi seule y as accès.</p>
+  <button id="loginBtn">Se connecter avec Google</button>
+  <p id="loginMsg" role="status"></p>
+</div>
+
+<div id="app">
+<p class="sample">Aperçu avec des données d'exemple : rien n'est enregistré.</p>
+<main>
+  <div id="v-jour">
+    <header class="hero">
+      <div class="dial">
+        <svg id="ring" viewBox="0 0 300 300" aria-hidden="true"></svg>
+        <div class="mid"><h1 id="big">Mon cycle</h1><p id="line">Chargement…</p><p id="small"></p></div>
+      </div>
+      <p id="phase" class="phase" hidden></p>
+      <p class="legend" id="legend"><span><i class="regles"></i>Règles</span><span class="natural"><i class="folliculaire"></i>Folliculaire</span><span class="natural"><i class="ovulation"></i>Ovulation</span><span class="natural"><i class="luteale"></i>Lutéale</span><span><i class="n"></i>Aujourd'hui</span></p>
+      <p class="basis" id="basis"></p>
+      <div id="first" hidden><button class="addPast">Noter mes dernières règles</button></div>
+    </header>
+
+    <div class="wrap">
+      <section class="ask" id="gap" hidden>
+        <h2>Tes règles se sont arrêtées quand ?</h2>
+        <p>Choisis le dernier jour. Les jours entre-temps seront complétés.</p>
+        <div class="chips" id="gapBtns"></div>
+      </section>
+
+      <section id="day">
+        <div class="bar">
+          <h2 id="dayTitle">Aujourd'hui</h2>
+          <button id="prev" class="ic" aria-label="Jour précédent">‹</button>
+          <input type="date" id="date" aria-label="Choisir le jour">
+          <button id="next" class="ic" aria-label="Jour suivant">›</button>
+        </div>
+        <h3 id="lFlow">Règles</h3><div class="five flow" id="flow" role="group" aria-labelledby="lFlow"></div>
+        <h3 id="lPain">Douleur</h3><div class="four pain" id="pain" role="group" aria-labelledby="lPain"></div>
+        <h3 id="lSym">Symptômes</h3><div class="chips sy" id="symptoms" role="group" aria-labelledby="lSym"></div>
+        <h3 id="lMood">Humeurs <small>plusieurs choix possibles</small></h3><div class="chips mo" id="mood" role="group" aria-labelledby="lMood"></div>
+        <label class="sw" id="pillBox" hidden><span>Pilule prise</span><input type="checkbox" id="pill" role="switch"></label>
+        <h3><label for="note">Note</label></h3><textarea id="note" rows="2" maxlength="1000" placeholder="Ce que tu veux garder en tête"></textarea>
+      </section>
+    </div>
+  </div>
+
+  <div id="v-calendrier" class="wrap" hidden>
+    <section>
+      <div class="bar"><h2 id="mTitle"></h2><button id="mPrev" class="ic" aria-label="Mois précédent">‹</button><button id="mNext" class="ic" aria-label="Mois suivant">›</button></div>
+      <div class="cal" id="cal"></div>
+      <p class="legend cl"><span><i class="r"></i>Règles</span><span><i class="pr"></i>Règles estimées</span><span class="natural"><i class="pf"></i>Fertile estimé</span><span class="natural"><i class="pf po"></i>Ovulation estimée</span><span><i class="sp"></i>Spotting</span><span><i class="s"></i>Symptômes, humeur ou note</span></p>
+      <p class="note">Touche un jour passé pour le compléter ou le corriger.</p>
+      <button class="addPast wide">Ajouter des règles passées</button>
+    </section>
+  </div>
+
+  <div id="v-bilan" class="wrap" hidden>
+    <section>
+      <h2>Bilan</h2>
+      <div class="kv"><div><b id="kCycle">–</b><span>jours par cycle en moyenne</span></div><div><b id="kRegles">–</b><span>jours de règles en moyenne</span></div><div><b id="kNb">0</b><span>cycles complets notés</span></div></div>
+      <h3>Tes humeurs dans chaque phase</h3><div class="phases" id="moods"></div>
+      <p class="note">Part des jours où l'humeur est notée. Les phases sont calculées à partir de tes règles, pas mesurées.</p>
+      <h3>Durée des derniers cycles</h3><div class="rows" id="cycles"></div>
+      <h3>Symptômes fréquents, sur six mois</h3><div class="rows" id="sym"></div>
+      <p class="note">Les dates estimées sont indicatives. Elles ne remplacent ni une contraception, ni un avis médical.</p>
+    </section>
+    <section>
+      <h2>Réglages</h2>
+      <label class="fld">Contraception<select id="contraception"><option value="">Non précisée</option><option value="aucune">Aucune</option><option value="preservatif">Préservatif</option><option value="sterilet-cuivre">Stérilet au cuivre</option><option value="pilule">Pilule</option><option value="sterilet-hormonal">Stérilet hormonal</option><option value="implant">Implant</option><option value="patch-anneau">Patch ou anneau</option><option value="injection">Injection</option><option value="autre">Autre</option></select></label>
+      <p class="note">Avec une méthode hormonale, l'ovulation et les phases estimées sont masquées, car le calcul n'a plus de sens. Avec la pilule, une case « Pilule prise » apparaît chaque jour.</p>
+      <div class="two"><label>Durée du cycle (jours)<input type="number" id="defCycle" inputmode="numeric" min="15" max="60"></label><label>Durée des règles (jours)<input type="number" id="defRegles" inputmode="numeric" min="1" max="14"></label></div>
+      <p class="note" id="defNote"></p>
+      <button class="addPast">Ajouter des règles passées</button>
+      <div class="real">
+        <h3>Mes données</h3>
+        <div class="chips"><button id="expCsv">Exporter (tableur)</button><button id="expJson">Exporter (sauvegarde)</button><button id="impBtn">Importer une sauvegarde</button><input type="file" id="impFile" accept="application/json,.json" hidden></div>
+        <p class="acct"><span class="note" id="who"></span><button id="logout">Se déconnecter</button></p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<nav aria-label="Navigation">
+  <a href="#jour" id="n-jour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.6 4.6 6 7.7 6 10.800a6 6 0 0 1-12 0C6 10.7 8.4 7.6 12 3z"/></svg>Jour</a>
+  <a href="#calendrier" id="n-calendrier"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10.500h16M8.5 3v4M15.5 3v4"/></svg>Calendrier</a>
+  <a href="#bilan" id="n-bilan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>Bilan</a>
+</nav>
+</div>
+
+<dialog id="past" aria-labelledby="pTitle">
+  <form id="pForm" novalidate>
+    <h2 id="pTitle">Ajouter des règles passées</h2>
+    <div class="two"><label>Premier jour<input type="date" id="pFrom"></label><label>Dernier jour<input type="date" id="pTo"></label></div>
+    <p id="pMsg" class="note" role="status"></p>
+    <div class="chips"><button type="submit" class="main">Ajouter</button><button type="button" id="pClose">Fermer</button></div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status"><span id="toastText"></span><button id="undo" hidden>Annuler</button></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
