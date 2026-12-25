@@ -1,5 +1,5 @@
 import { startStore, ecrire, telecharger, compteGoogle, signIn, signOutNow } from '#store';
-import { COMPTES, CATS, catNom, iso, parseJour, plusMois, nombre, norm, motCle, lireReleve, comparer, bilan, resumeMois, classer, somme, restantes, moisDeFin } from './logic.js';
+import { COMPTES, CATS, catNom, iso, parseJour, plusMois, nombre, norm, motCle, lireReleve, comparer, bilan, resumeMois, classer, somme, restantes, moisDeFin, tombe, prochain } from './logic.js';
 import { couleur, icone } from './apparence.js';
 
 const $ = (i) => document.getElementById(i);
@@ -50,7 +50,7 @@ function resumer() {
   const r = { app: 'budget', schema: 1, mois: b.mois, reste: vide ? null : b.reste, parJour: vide ? null : b.parJour, comptesManquants: b.manquants,
     budgetMois: env.length ? somme(env.map((e) => e.budget)) : null, depenseMois: b.mois_.sorties,
     aVenir: b.charges.filter((c) => !c.vu).map((c) => ({ libelle: c.label, montant: c.montant, date: date(c.jour) })),
-    alertes: [...(!vide && b.reste < 0 ? [{ texte: `Il manque ${eur(-b.reste)} pour finir le mois`, niveau: 'urgent' }] : []),
+    alertes: [...Object.entries(b.manque).map(([c, v]) => ({ texte: `Il manque ${eur(v)} sur ${COMPTES[c]} pour les prélèvements du mois`, niveau: 'urgent' })), ...(!vide && b.reste < 0 ? [{ texte: `Il manque ${eur(-b.reste)} pour finir le mois`, niveau: 'urgent' }] : []),
       ...b.enveloppes.filter((e) => e.reste < 0).map((e) => ({ texte: `${e.nom} : budget dépassé de ${eur(-e.reste)}`, niveau: 'attention' })),
       ...b.manquants.map((c) => ({ texte: `Solde ${COMPTES[c]} à indiquer`, niveau: 'info' })), ...(nb ? [{ texte: `${nb} ligne${nb > 1 ? 's' : ''} régulière${nb > 1 ? 's' : ''} à confirmer`, niveau: 'info' }] : [])] };
   const t = JSON.stringify(r); if (t === dernierResume) return; dernierResume = t;
@@ -72,7 +72,7 @@ function rendreCats() {
 const ligneOp = (o) => `<button class="li k" data-op="${esc(o.id)}">${icone(o.cat)}<span><b>${esc(o.label || catNom(o.cat))}</b><small>${esc(catNom(o.cat))} · ${esc(COMPTES[o.cpt] || '')}${o.src === 'main' ? ' · saisie' : o.src === 'reprise' ? ' · repris, jour inconnu' : ''}</small></span><span class="m${o.montant > 0 ? ' plus' : ''}">${o.montant > 0 ? '+' : ''}${eur(o.montant)}</span></button>`;
 const quand = (p) => (p.jour ? 'le ' + (p.jour === 1 ? '1er' : p.jour) : 'date à préciser');
 function lignePoste(p, coche) {
-  const st = p.averifier ? 'à confirmer' : p.vu ? (p.type === 'revenu' ? 'reçu' : 'passé') + (p.jour ? ', ' + quand(p) : '') : quand(p);
+  const st = p.averifier ? 'à confirmer' : p.vu ? (p.type === 'revenu' ? 'reçu' : 'passé') + (p.jour ? ', ' + quand(p) : '') : tombe(p, auj().slice(0, 7)) ? quand(p) : 'prochaine fois en ' + moisNom(prochain(p, auj().slice(0, 7))).toLowerCase();
   const m = p.reste ?? restantes(p, auj().slice(0, 7), p.vu), nom = esc(p.label) + (m > 0 ? ` (${m} mensualité${m > 1 ? 's' : ''} restante${m > 1 ? 's' : ''})` : m === 0 ? ' (terminé)' : p.credit ? ' (mensualités à préciser)' : '');
   return `<div class="li${coche ? ' k' : ''}${p.vu ? ' vu' : ''}">${coche ? `<input type="checkbox" data-coche="${esc(p.id)}" aria-label="${esc(p.label)} : ${p.type === 'revenu' ? 'reçu' : 'passé'}"${p.vu ? ' checked' : ''}${p.vu && !p.main ? ' disabled' : ''}>` : ''}<span><b>${nom}</b><small>${st} · ${esc(COMPTES[p.cpt] || 'banque à préciser')}</small></span><span class="m">${p.type === 'revenu' ? '+' : ''}${eur(p.reel ?? p.montant)} <button class="lien" data-poste="${esc(p.id)}" aria-label="Modifier ${esc(p.label)}">${p.averifier ? 'Vérifier' : 'Modifier'}</button></span></div>`;
 }
@@ -98,6 +98,7 @@ function rAccueil(b) {
   for (const c of b.manquants) t.push([`Indique ton solde ${COMPTES[c]}`, 'Sans lui, ce compte et ses charges ne sont pas dans le calcul.', `data-solde="${c}"`, 'Indiquer']);
   if (conf) t.push([`${conf} ligne${conf > 1 ? 's' : ''} régulière${conf > 1 ? 's' : ''} à confirmer`, 'Elles ne sont pas comptées tant que tu ne les as pas validées.', 'data-v="regulier"', 'Vérifier']);
   if (tri) t.push([`${tri} opération${tri > 1 ? 's' : ''} à classer`, 'Tu peux appliquer ton choix à toutes celles du même commerçant.', 'data-a="trier"', 'Classer']);
+  $('urgent').innerHTML = Object.entries(b.manque).map(([c, v]) => `<section class="avis rouge"><h2>Il manque ${eur(v)} sur ${COMPTES[c]}</h2><p>Prélèvements attendus d'ici la fin du mois : ${b.charges.filter((p) => !p.vu && p.cpt === c).map((p) => `${esc(p.label)} ${eur(p.montant)}${p.jour ? ' ' + quand(p) : ''}`).join(', ')}.</p></section>`).join('');
   $('aFaire').innerHTML = t.length ? `<section class="avis"><h2>À compléter</h2><div class="liste">${t.map(([x, y, a, z]) => `<div class="li"><span><b>${x}</b><small>${y}</small></span><button class="lien" ${a}>${z}</button></div>`).join('')}</div></section>` : '';
   $('envs').innerHTML = b.enveloppes.length ? b.enveloppes.map((e) => `<button class="env${e.reste < 0 ? ' trop' : ''}" data-env="${esc(e.id)}"><div><b class="ci">${icone(e.cats[0])}${esc(e.nom)}</b><span class="r">${e.reste < 0 ? 'dépassé de ' + eur(-e.reste) : 'reste ' + eur(e.reste)}</span></div><i><u style="width:${e.budget > 0 ? Math.min(100, e.depense / e.budget * 100) : e.depense > 0 ? 100 : 0}%${e.reste < 0 ? '' : ';background:' + couleur(e.cats[0])}"></u></i><span class="note">${eur(e.depense)} dépensés sur ${eur(e.budget)}</span></button>`).join('') : '<p class="note">Une enveloppe fixe un budget pour une ou plusieurs catégories, par exemple 150 € de courses.</p>';
   const r = [...b.attendus, ...b.charges].filter((p) => !p.vu);
@@ -115,8 +116,8 @@ function rMois() {
 }
 function rRegulier(b) {
   for (const [t, el, l] of [['charge', 'rCharges', b.charges], ['revenu', 'rRevenus', b.attendus]]) {
-    const v = Object.values(D[POSTES]).filter((p) => p.averifier && p.type === t), f = Object.values(D[POSTES]).filter((p) => !p.averifier && p.type === t && p.fin && p.fin < b.mois);
-    $(el).innerHTML = (v.length ? '<div class="jour">À confirmer, pas encore compté</div>' + v.map((p) => lignePoste(p)).join('') + (l.length ? '<div class="jour">Confirmé</div>' : '') : '') + l.map((p) => lignePoste(p, true)).join('') + (f.length ? '<div class="jour">Terminé</div>' + f.map((p) => lignePoste(p)).join('') : '') || '<p class="note">Rien pour le moment.</p>';
+    const v = Object.values(D[POSTES]).filter((p) => p.averifier && p.type === t), f = Object.values(D[POSTES]).filter((p) => !p.averifier && p.type === t && p.fin && p.fin < b.mois), g = Object.values(D[POSTES]).filter((p) => !p.averifier && p.type === t && !f.includes(p) && !tombe(p, b.mois));
+    $(el).innerHTML = (v.length ? '<div class="jour">À confirmer, pas encore compté</div>' + v.map((p) => lignePoste(p)).join('') + (l.length ? '<div class="jour">Confirmé</div>' : '') : '') + l.map((p) => lignePoste(p, true)).join('') + (g.length ? '<div class="jour">Pas ce mois-ci</div>' + g.map((p) => lignePoste(p)).join('') : '') + (f.length ? '<div class="jour">Terminé</div>' + f.map((p) => lignePoste(p)).join('') : '') || '<p class="note">Rien pour le moment.</p>';
   }
 }
 function rBanques(b) {
@@ -149,13 +150,15 @@ function ouvrirOp(o) {
 function ouvrirPoste(p, type) {
   const n = !p, mois = auj().slice(0, 7), e = calcul(), vu = p ? [...e.charges, ...e.attendus].some((x) => x.id === p.id && x.vu) : false; p = p || { id: uid(), type, label: '', montant: '', jour: '', cpt: 'bourso', mot: '' };
   ouvrir(p.averifier ? 'Confirmer cette ligne' : (n ? 'Ajouter ' : 'Modifier ') + (p.type === 'revenu' ? 'un revenu' : 'une charge'), `${p.note ? `<p class="note">${esc(p.note)}</p>` : ''}<label>Nom<input id="dLabel" maxlength="60" value="${esc(p.label)}"></label>
-    <div class="duo"><label>Montant par mois (€)<input id="dMontant" inputmode="decimal" value="${saisi(p.montant)}"></label><label>Jour du mois<input id="dJour" type="number" inputmode="numeric" min="1" max="31" value="${p.jour || ''}"></label></div>
+    <div class="duo"><label>Montant (€)<input id="dMontant" inputmode="decimal" value="${saisi(p.montant)}"></label><label>Jour du mois<input id="dJour" type="number" inputmode="numeric" min="1" max="31" value="${p.jour || ''}"></label></div>
+    <div class="duo"><label>Revient<select id="dTous">${[[1, 'chaque mois'], [2, 'tous les 2 mois'], [3, 'tous les 3 mois'], [6, 'tous les 6 mois'], [12, 'tous les ans']].map(([v, x]) => `<option value="${v}"${v === (p.tous || 1) ? ' selected' : ''}>${x}</option>`).join('')}</select></label><label>Prochaine fois<input id="dRef" type="month" placeholder="AAAA-MM" value="${prochain(p, mois)}"></label></div>
     <label>Mensualités restantes (facultatif)<input id="dReste" type="number" inputmode="numeric" min="0" max="480" value="${restantes(p, mois, vu) ?? ''}"></label><p class="note">Pour un crédit ou un paiement en plusieurs fois${vu ? ', sans celle de ce mois, déjà passée' : ', celle de ce mois comprise'}. Le nombre baisse tout seul et la ligne s'arrête après la dernière.</p>
     <label>Banque<select id="dCpt">${p.cpt ? '' : '<option value="">À choisir</option>'}${optCpt(p.cpt)}</select></label>
     <label>Mot à repérer dans le relevé (facultatif)<input id="dMot" maxlength="60" value="${esc(p.mot || '')}" placeholder="ex. CANAL"></label><p class="note">Quand ce mot apparaît dans un relevé, la ligne est cochée toute seule pour le mois.</p>`,
   () => {
     const m = nombre(val('dMontant')); if (!val('dLabel') || !m || m < 0) return 'Indique un nom et un montant.'; if (!val('dCpt')) return 'Choisis la banque.';
-    const { averifier, note, fin, ...r } = p, k = val('dReste') === '' ? null : Math.min(480, Math.max(0, parseInt(val('dReste'), 10) || 0));
+    const { averifier, note, fin, tous, ref, ...r } = p, f = +val('dTous'), k = val('dReste') === '' ? null : Math.min(480, Math.max(0, parseInt(val('dReste'), 10) || 0));
+    if (f > 1) { if (!/^\d{4}-\d{2}$/.test(val('dRef'))) return 'Indique le prochain mois, par exemple 2027-01.'; if (k !== null) return 'Le nombre de mensualités ne marche que pour une ligne mensuelle.'; r.tous = f; r.ref = val('dRef'); }
     if (k !== null) r.fin = k === restantes(p, mois, vu) ? fin : moisDeFin(k, mois, vu);
     const u = sauver([[POSTES, p.id, { ...r, label: val('dLabel'), montant: m, jour: Math.min(31, Math.max(0, parseInt(val('dJour'), 10) || 0)) || null, cpt: val('dCpt'), mot: norm(val('dMot')) }]]);
     if (u) toast(averifier ? 'Ligne confirmée' : 'Ligne enregistrée', u);
@@ -179,6 +182,7 @@ async function importer(f) {
   if (!pret) { msg("Tes données ne sont pas encore chargées. Réessaie dans un instant."); return; }
   const o = await f.arrayBuffer(); let t = new TextDecoder().decode(o); if (t.includes(String.fromCharCode(65533))) t = new TextDecoder('windows-1252').decode(o);
   const r = lireReleve(t, regles());
+  if (r.autre) { toast(`Ce fichier est celui de ton compte « ${r.autre} ». Choisis celui du compte de chèques.`); return; }
   if (!r.ops.length) { toast("Aucune opération reconnue dans ce fichier"); return; }
   const dates = r.ops.map((x) => x.dateBanque).sort();
   const resume = () => { const c = r.cpt || $('dCpt').value, x = comparer(r.ops, c, D[OPS]), s = r.solde && (!soldes()[c] || r.solde.date >= soldes()[c].date);

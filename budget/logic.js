@@ -1,6 +1,6 @@
 // Règles de calcul de l'appli budget : aucune dépendance à l'écran ni au stockage.
 // Opération : {id,date,label,montant(signé),cat,cpt,src:'main'|'csv'|'reprise',brut?,dateBanque?,ts}
-// Poste (charge ou revenu régulier) : {id,type,label,montant,jour,cpt,mot,averifier,pointe:{'AAAA-MM':ts},fin?:'AAAA-MM' (dernier mois),credit?}
+// Poste (charge ou revenu régulier) : {id,type,label,montant,jour,cpt,mot,averifier,pointe:{'AAAA-MM':ts},fin?:'AAAA-MM' (dernier mois),credit?,tous?:n (tous les n mois),ref?:'AAAA-MM' (un mois où elle tombe)}
 
 export const COMPTES = { bourso: 'BoursoBank', hello: 'Hello Bank' };
 export const CATS = [
@@ -61,18 +61,20 @@ export function joliLibelle(brut) {
     .replace(/^(SUMUP|PAYPAL|MGP|MOL|HPY|KLARNA|ADEO|SC|WL|GOOGLE)\s*\*\s*/i, '').replace(/\s+\d{1,2}$/, '').trim();
   if (/^RETRAIT/i.test(brut)) t = 'Retrait ' + t;
   if (/^AVOIR/i.test(brut)) t = 'Remboursement ' + t;
+  t = t.replace(/^REJET PRLV /i, 'Prélèvement rejeté : ').replace(/^COMMISSIONS FRAIS DE /i, 'Frais : ').replace(/^INTERNE LIVRET$/i, 'Virement Livret A').slice(0, 60).trim();
   t = t.replace(/\*/g, ' ');
-  return t.replace(/\S+/g, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase()) || brut;
+  return t.replace(/\S+/g, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase()).replace(/^Prélèvement Rejeté/, 'Prélèvement rejeté') || brut;
 }
 
 const ENSEIGNES = [
+  ['impots', /\bTAXE FONCIERE\b/],
   ['courses', /\b(CARREFOUR|INTERMARCHE|MONOPRIX|ALDI|LIDL|LECLERC|AUCHAN|FRANPRIX|PICARD|PRIMAPRIX|TGTG|NOUS ANTI|BIOCOOP|CASINO)\b/],
   ['restos', /\b(DELIVEROO|UBER ?EATS|MC ?DONALDS|CHIPOTLE|STARBUCKS|KFC|BOULANGER|BOULANGERIE|CAFE|TABAC)\b/],
-  ['assurances', /\b(ASSURANCES?|MAIF|MACIF|MATMUT|FLITTER)\b/],
-  ['credits', /\b(COFIDIS|ONEY|SOFINCO|CETELEM|PAYPAL CR)\b/],
+  ['assurances', /\b(ASSURANCES?|ALAN|CARDIF|MAIF|MACIF|MATMUT|FLITTER)\b/],
+  ['credits', /\b(ECHEANCE PRET|CACF|BANQUE ACCORD|COFIDIS|ONEY|SOFINCO|CETELEM|PAYPAL CR)\b/],
   ['impots', /\bDIRECTION GENERALE DES FINANCE/],
-  ['abos', /\b(CANAL|DISNEYPLU\w*|NETFLIX|SPOTIFY|FREE MOBILE|SOSH|ORANGE|SFR|BOUYGUES|GOOGLE ONE|GOOGLE PLA|PRIME VIDEO|OPENAI|CHATGPT)\b/],
-  ['logement', /\b(EDF|ENGIE|TOTALE ELEC|VEOLIA|SYNDIC)\b/],
+  ['abos', /\b(CANAL|DISNEYPLU\w*|NETFLIX|SPOTIFY|FREE MOBILE|FREE TELECOM|DEEZER|FITNESS|BASIC FIT|SOSH|ORANGE|SFR|BOUYGUES|GOOGLE ONE|GOOGLE PLA|PRIME VIDEO|OPENAI|CHATGPT)\b/],
+  ['logement', /\b(EDF|ENGIE|TOTALENERGIES|TOTALE ELEC|VEOLIA|SYNDIC)\b/],
   ['transport', /\b(RATP|SNCF|NAVIGO|TOTAL|ESSOF?\d*|AUTOBACS|\w*PAYBYPHON\w*|VOIRIE|PARKING|UBER)\b/],
   ['sante', /\b(PHARMACIE|DOCTOLIB|MEDECIN|DENTISTE|LABORATOIRE)\b/],
   ['animaux', /\b(CROQUETTES|ANIMALIS|VETERINAIRE)\b/],
@@ -94,8 +96,13 @@ export function classer(brut, montant, catBanque, regles) {
   const r = (regles || []).filter((x) => x.mot && n.includes(' ' + x.mot + ' ')).sort((a, b) => b.mot.length - a.mot.length)[0];
   if (r) return r.cat;
   if (/^ ?RETRAIT/.test(n)) return 'especes';
+  if (/^ ?VIR INTERNE/.test(n)) return 'interne';
+  if (/^ ?(COMMISSIONS|INTERETS)\b/.test(n)) return 'frais';
   for (const [c, re] of ENSEIGNES) if (re.test(n)) return c;
-  return BANQUE[catBanque] || (montant > 0 ? 'revenus' : 'aclasser');
+  if (BANQUE[catBanque]) return BANQUE[catBanque];
+  if (/ PAYPAL /.test(n)) return 'divers';
+  if (/^ ?REJET/.test(n)) return 'aclasser';
+  return montant > 0 ? 'revenus' : /^ ?VIR /.test(n) ? 'proches' : 'aclasser';
 }
 // Mot-clé d'un commerçant, pour créer une règle
 export const motCle = (op) => norm(op.src === 'csv' ? op.brut.replace(/^(CARTE|AVOIR|RETRAIT DAB|TDF EMIS VIA CB)\s+\d{2}\/\d{2}\/\d{2}\s*/i, '').replace(/\s*CB\*\d+\s*$/i, '').replace(/^(PRLV SEPA|VIR SEPA|VIR INST|VIR|PRLV)\s+/i, '').replace(/\s+\d{1,2}$/, '') : op.label);
@@ -108,9 +115,36 @@ function empreinte(s) { // identifiant stable d'une ligne de relevé
   return (b >>> 0).toString(36) + (a >>> 0).toString(36);
 }
 
+// Hello Bank : première ligne « type de compte;…;****1234;date;;solde », puis date;type;type court;libellé;montant.
+// Ramène ses libellés à rallonge à la forme courte de BoursoBank, sans numéro de compte ni référence.
+function courtHello(lib) {
+  const u = (t) => t.replace(/\s+/g, ' ').trim(); let m;
+  if ((m = lib.match(/^FACTURE CARTE DU (\d\d)(\d\d)(\d\d) (.*?)\s*CARTE\s+\d{4}X/))) return u(`CARTE ${m[1]}/${m[2]}/${m[3]} ${m[4].slice(0, 16)}`); // commerçant sur 16 caractères, puis la ville
+  if ((m = lib.match(/^RETRAIT DAB (\d\d\/\d\d\/\d\d)/))) return m[0] + ' DISTRIBUTEUR';
+  if ((m = lib.match(/^PRLV SEPA (RETOURNE )?(.*?)\s*(ECH\/|MDT\/|$)/))) return (m[1] ? 'REJET PRLV ' : 'PRLV SEPA ') + u(m[2].replace(/^PAYPAL.*/, 'PAYPAL'));
+  if (/^VIRT? CPTE A CPTE/.test(lib)) return 'VIR INTERNE LIVRET';
+  if ((m = lib.match(/^VIR SEPA (?:INST )?RECU \/DE (.*?)\s*(\/|$)/))) return 'VIR ' + u(m[1]);
+  if ((m = lib.match(/^VIR SEPA (?:INST )?EMIS \/MOTIF (.*?)\s*\/BEN (.*?)\s*(\/REF|$)/))) { const x = u(m[1].replace(/^WERO \w+/, '').replace(/^(VIREMENT DE .*|AUTRE)$/, '')); return 'VIR ' + u(m[2]) + (x ? ' - ' + x : ''); }
+  if ((m = lib.match(/^VIREMENT FAVEUR TIERS (?:VR\.PERMANENT )?(.*)/))) return 'VIR ' + u(m[1]);
+  return /^ECHEANCE PRET/.test(lib) ? 'ECHEANCE PRET' : u(lib);
+}
+function lireHello(L, regles) {
+  const type = L[0][0].replace(/&amp;/g, '&').replace(/&egrave;/g, 'è').replace(/&eacute;/g, 'é');
+  if (!/ch[eè]que/i.test(type)) return { cpt: null, ops: [], solde: null, autre: type };
+  const vus = {}, ops = [];
+  for (const r of L.slice(1)) {
+    const d = jourISO(r[0]), m = nombre(r[r.length - 1]), lib = (r[3] || r[1] || '').trim(); if (!d || m == null || !lib) continue;
+    const base = d + '|' + norm(lib) + '|' + m.toFixed(2), brut = courtHello(lib), a = brut.match(/^(?:CARTE|RETRAIT DAB) (\d\d\/\d\d\/\d\d)/); vus[base] = (vus[base] || 0) + 1;
+    ops.push({ cle: base + '|' + vus[base], date: (a && jourISO(a[1])) || d, dateBanque: d, label: joliLibelle(brut), brut, montant: m, cat: classer(brut, m, '', regles), src: 'csv' });
+  }
+  const s = nombre(L[0][L[0].length - 1]), j = jourISO(L[0][3]);
+  return { cpt: 'hello', ops, solde: s != null && j ? { montant: s, date: j } : null };
+}
+
 // Lit un relevé. Renvoie {cpt|null, ops, solde:{montant,date}|null}
 export function lireReleve(texte, regles) {
   const L = lignesCSV(texte); if (!L.length) return { cpt: null, ops: [], solde: null };
+  if (/^\*{2,}\d{4}$/.test((L[0][2] || '').trim())) return lireHello(L, regles);
   const cles = L[0].map((h) => norm(h)); const idx = (f) => cles.findIndex(f);
   let iD = idx((h) => /^DATE/.test(h)), iL = idx((h) => /^(LIBELLE|LABEL)$/.test(h)), corps = L.slice(1), iM = -1, iS = -1, iC = -1, iN = -1;
   if (iL < 0) iL = idx((h) => /LIBELLE|LABEL/.test(h));
@@ -174,13 +208,17 @@ const rangMois = (m) => { const [y, x] = m.split('-').map(Number); return y * 12
 export const restantes = (p, mois, vu) => (p.fin ? Math.max(0, rangMois(p.fin) - rangMois(mois) + (vu ? 0 : 1)) : null);
 export const moisDeFin = (n, mois, vu) => { const r = rangMois(mois) + n - (vu ? 0 : 1); return `${Math.floor(r / 12)}-${String(r % 12 + 1).padStart(2, '0')}`; };
 // Jour de prélèvement : celui indiqué, sinon celui du dernier passage repéré dans un relevé
+// Une ligne qui revient tous les n mois tombe-t-elle ce mois-ci ? Et sinon, quand ?
+export const tombe = (p, mois) => !(p.tous > 1 && p.ref) || (rangMois(mois) - rangMois(p.ref)) % p.tous === 0;
+export const prochain = (p, mois) => { while (!tombe(p, mois)) mois = plusMois(mois, 1); return mois; };
 const jourVu = (p, ops) => { const d = ops.filter((x) => x.src === 'csv' && correspond(p, x)).map((x) => x.date).sort().pop(); return d ? +d.slice(8) : null; };
-const correspond = (p, x) => !!p.mot && Math.sign(x.montant) === (p.type === 'revenu' ? 1 : -1) && (' ' + norm((x.brut || '') + ' ' + x.label) + ' ').includes(' ' + p.mot + ' ');
+const correspond = (p, x) => !!p.mot && (Math.sign(x.montant) === (p.type === 'revenu' ? 1 : -1) || (p.type === 'charge' && /^REJET/.test(x.brut || ''))) && (' ' + norm((x.brut || '') + ' ' + x.label) + ' ').includes(' ' + p.mot + ' ');
 export function etatPoste(p, mois, ops) {
   if (p.pointe && p.pointe[mois]) return { vu: true, ts: p.pointe[mois], main: true };
   if (p.mot) {
     const o = ops.filter((x) => x.date.slice(0, 7) === mois && correspond(p, x));
-    if (o.length) return { vu: true, montant: Math.abs(somme(o.map((x) => x.montant))) };
+    const net = somme(o.map((x) => x.montant)) * (p.type === 'revenu' ? 1 : -1); // un prélèvement rejeté reste à payer
+    if (net > 0) return { vu: true, montant: net };
   }
   return { vu: false };
 }
@@ -194,7 +232,7 @@ export function bilan({ ops, postes, soldes, enveloppes, jour }) {
   }
   const attendus = [], charges = [];
   for (const p of Object.values(postes)) {
-    if (p.averifier || (p.fin && p.fin < mois)) continue;
+    if (p.averifier || (p.fin && p.fin < mois) || !tombe(p, mois)) continue;
     const e = etatPoste(p, mois, O), l = { ...p, ...e, montant: p.montant, reel: e.montant, jour: p.jour || jourVu(p, O), reste: restantes(p, mois, e.vu) };
     l.compte = !manquants.includes(p.cpt);
     (p.type === 'revenu' ? attendus : charges).push(l);
@@ -206,8 +244,15 @@ export function bilan({ ops, postes, soldes, enveloppes, jour }) {
   const aPayer = somme(charges.filter((l) => !l.vu && l.compte).map((l) => l.montant));
   const aRecevoir = somme(attendus.filter((l) => !l.vu && l.compte).map((l) => l.montant));
   const reste = cts(total + aRecevoir - aPayer);
+  // Compte qui passerait sous zéro d'ici la fin du mois, prélèvement après prélèvement
+  const manque = {};
+  for (const c in comptes) {
+    let s = comptes[c], bas = 0;
+    for (const l of [...attendus, ...charges].filter((x) => !x.vu && x.cpt === c).sort(tri)) { s += l.type === 'revenu' ? l.montant : -l.montant; bas = Math.min(bas, s); }
+    if (bas < 0 && comptes[c] >= 0) manque[c] = cts(-bas);
+  }
   const jours = Math.round((parseJour(fin) - parseJour(jour)) / 864e5) + 1;
-  return { mois, fin, jours, comptes, manquants, total, aPayer, aRecevoir, reste, parJour: reste > 0 ? Math.floor(reste / jours * 100) / 100 : 0,
+  return { mois, fin, jours, comptes, manquants, total, aPayer, aRecevoir, reste, manque, parJour: reste > 0 ? Math.floor(reste / jours * 100) / 100 : 0,
     charges, attendus, enveloppes: etatEnveloppes(enveloppes, O, mois), mois_: resumeMois(O, mois) };
 }
 export const etatEnveloppes = (env, O, mois) => (env || []).map((e) => {

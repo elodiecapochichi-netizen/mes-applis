@@ -55,3 +55,24 @@ test('jour repris du relevé quand il manque', () => {
   const b = L.bilan({ ops: o, postes: { p: { id: 'p', type: 'charge', label: 'C', montant: 30, jour: null, cpt: 'bourso', mot: 'CANAL' } }, soldes: {}, enveloppes: [], jour: '2026-12-02' });
   assert.equal(b.charges[0].jour, 7); assert.equal(b.charges[0].vu, false);
 });
+const HB = '"Compte de ch&egrave;ques";"Compte de ch&amp;egrave;ques";****1234;24/12/2026;;50,00\n'
+  + '04/12/2026;PAIEMENT CB;FACTURE CARTE;FACTURE CARTE DU 031226 LIDL            PARIS           CARTE   4000XXXXXXXX0000;-12,00\n'
+  + '04/12/2026;PRELEVEMENT;PRLV SEPA;PRLV SEPA FREE TELECOM ECH/041226 ID EMETTEUR/X MDT/1 REF/2 LIB/3;-1 000,50\n'
+  + '06/12/2026;REMBOURSEMENT PRELEVEMENT;PRLV SEPA RETOURNE;PRLV SEPA RETOURNE FREE TELECOM MDT/1 DU/061226 MOTIF/AM04;1 000,50\n'
+  + '07/12/2026;VIREMENT INSTANTANE EMIS;VIR SEPA INST EMIS;VIR SEPA INST EMIS /MOTIF VIREMENT DE MME X /BEN JEANNE D /REFDO 1 /REFBEN 2;-5,00\n'
+  + '08/12/2026;VIREMENT INTERNE;VIRT CPTE A CPTE EMIS;VIRT CPTE A CPTE EMIS SUR LE L.A1;-150,00\n';
+test('relevé Hello Bank', () => {
+  const x = L.lireReleve(HB, []); assert.equal(x.cpt, 'hello'); assert.deepEqual(x.solde, { montant: 50, date: '2026-12-24' });
+  assert.deepEqual(x.ops.map((o) => [o.date, o.label, o.montant, o.cat]), [['2026-12-03', 'Lidl', -12, 'courses'], ['2026-12-04', 'Free Telecom', -1000.5, 'abos'],
+    ['2026-12-06', 'Prélèvement rejeté : Free Telecom', 1000.5, 'abos'], ['2026-12-07', 'Jeanne D', -5, 'proches'], ['2026-12-08', 'Virement Livret A', -150, 'interne']]);
+  assert.equal(L.lireReleve(HB.replaceAll('Compte de ch&egrave;ques', 'Livret A'), []).autre, 'Livret A');
+});
+test('prélèvement rejeté : la charge reste à payer, et le compte à découvert est signalé', () => {
+  const ops = Object.fromEntries(L.comparer(L.lireReleve(HB, []).ops, 'hello', {}).nouvelles.map((o) => [o.id, o]));
+  const p = { id: 'p', type: 'charge', label: 'Internet', montant: 60, jour: 28, cpt: 'hello', mot: 'FREE TELECOM' };
+  const b = L.bilan({ ops, postes: { p }, soldes: { hello: { montant: 50, date: '2026-12-24', origine: 'csv', ts: 1 }, bourso: { montant: 500, date: '2026-12-24', ts: 1 } }, enveloppes: [], jour: '2026-12-25' });
+  assert.equal(b.aPayer, 60); assert.deepEqual(b.manque, { hello: 10 });
+});
+test('ligne trimestrielle', () => {
+  const p = { tous: 3, ref: '2026-10' }; assert.equal(L.tombe(p, '2027-01'), true); assert.equal(L.tombe(p, '2026-12'), false); assert.equal(L.prochain(p, '2026-11'), '2027-01'); assert.equal(L.tombe({}, '2026-12'), true);
+});
