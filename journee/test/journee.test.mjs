@@ -25,6 +25,8 @@ test('budget : mois périmé, échéances sur 7 jours, valeurs nulles', () => {
   assert.equal(b.restants, 7); assert.equal(b.parJour, 10);
   assert.deepEqual(b.aVenir.map((x) => x.montant), [9, 5]);
   assert.equal(L.resumeBudget(r, '2027-01-01').perime, true);
+  assert.equal(b.manque, '');
+  assert.equal(L.resumeBudget({ ...r, comptesManquants: ['hello'] }, '2026-12-25').manque, 'Hello Bank');
   assert.equal(L.resumeBudget({ reste: null }, '2026-12-25'), null);
 });
 

@@ -20,12 +20,12 @@ function rendre() {
 }
 
 function rendreTuiles(a) {
-  const tuile = (id, nom, gros, petit) => { $(id).innerHTML = nom + (gros ? '<strong>' + esc(gros) + '</strong>' : '') + '<span class="' + (gros ? '' : 'rien') + '">' + esc(petit) + '</span>'; };
+  const tuile = (id, nom, gros, petit) => { $(id).innerHTML = nom + (gros ? '<strong' + (gros.length > 7 ? ' class="long"' : '') + '>' + esc(gros) + '</strong>' : '') + '<span class="' + (gros ? '' : 'rien') + '">' + esc(petit) + '</span>'; };
   const b = resumeBudget(d.budget, a), c = resumeCycle(d.cycle, a), al = resumeAlcool(d.alcool, a);
-  if (!b) tuile('tBudget', 'Budget', '', 'Pas encore de données');
+  if (!b) tuile('tBudget', 'Budget', '', d.budget ? 'Solde à renseigner' : 'Pas encore de données');
   else if (b.perime) tuile('tBudget', 'Budget', '', 'Nouveau mois à ouvrir');
-  else tuile('tBudget', 'Budget', euros(b.reste), b.reste < 0 ? 'dépassement' : 'reste ce mois');
-  if (!c) tuile('tCycle', 'Cycle', '', 'Pas encore de données'); else tuile('tCycle', 'Cycle', 'Jour ' + c.jour, c.suite);
+  else tuile('tBudget', 'Budget', euros(b.reste), b.manque ? 'sans ' + b.manque : b.reste < 0 ? 'dépassement' : 'reste ce mois');
+  if (!c) tuile('tCycle', 'Cycle', '', d.cycle && d.cycle.dernierDebut ? 'À mettre à jour' : 'Pas encore de données'); else tuile('tCycle', 'Cycle', 'Jour ' + c.jour, c.suite);
   if (al.vide) tuile('tAlcool', 'Alcool', '', 'Pas encore de données');
   else tuile('tAlcool', 'Alcool', al.serie + ' j', 'sans alcool');
 }

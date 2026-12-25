@@ -9,7 +9,7 @@ L'écran unique : to-do Notion du jour, reste à dépenser, jour du cycle, suivi
 
 | Chemin | Écrit par | Contenu |
 | --- | --- | --- |
-| `resume/budget` | Budget | `{mois:"AAAA-MM", reste, budgetMois, depenseMois, aVenir:[{libelle, montant, date}], alertes:[{texte, niveau}]}` |
+| `resume/budget` | Budget | `{mois:"AAAA-MM", reste, budgetMois, depenseMois, aVenir:[{libelle, montant, date}], alertes:[{texte, niveau}], comptesManquants}` |
 | `resume/cycle` | Mon cycle | `{dernierDebut, dureeCycle, dureeRegles, reglesEnCours, prochainDebut, dernierJourRegles}` |
 | `alcool/{AAAA-MM-JJ}` | Suivi alcool et Ma journée | `{date, drank, drinks, ts}` ; Ma journée n'écrase jamais des boissons détaillées |
 | `journee/{AAAA-MM-JJ}` | Ma journée | dernière to-do reçue, pour l'affichage hors ligne |

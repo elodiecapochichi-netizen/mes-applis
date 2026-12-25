@@ -25,6 +25,7 @@ export function resumeAlcool(jours, auj) {
 export function resumeCycle(r, auj) {
   if (!r || !estDate(r.dernierDebut) || r.dernierDebut > auj) return null;
   const jour = ecart(r.dernierDebut, auj) + 1;
+  if (jour > 60 && !estDate(r.prochainDebut)) return null; // saisie trop ancienne pour être parlante
   let suite = '';
   if ((r.dureeRegles && jour <= r.dureeRegles) || r.dernierJourRegles === auj) suite = 'règles en cours';
   else if (estDate(r.prochainDebut)) {
@@ -43,7 +44,9 @@ export function resumeBudget(r, auj) {
     .filter((x) => x && estDate(x.date) && x.date >= auj && x.date <= plus(auj, 7) && typeof x.montant === 'number')
     .sort((x, y) => x.date.localeCompare(y.date));
   const alertes = perime ? [] : (Array.isArray(r.alertes) ? r.alertes : []).filter((x) => x && x.texte);
-  return { perime, reste: r.reste, restants, parJour: r.reste > 0 ? r.reste / restants : 0, aVenir, alertes };
+  const banques = { bourso: 'Bourso', hello: 'Hello Bank' };
+  const manque = (Array.isArray(r.comptesManquants) ? r.comptesManquants : []).map((x) => banques[x] || x).join(' et ');
+  return { perime, manque, reste: r.reste, restants, parJour: r.reste > 0 ? r.reste / restants : 0, aVenir, alertes };
 }
 
 export function quand(k, auj) {
