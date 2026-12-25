@@ -1,10 +1,11 @@
-import { addDays, analyse, diff, forecast, isDate, isHormonal, key, moodsByPhase, openGap, parse, phaseOf, resume } from './logic.js';
+import { addDays, analyse, diff, forecast, isDate, isHormonal, key, libidoByPhase, moodsByPhase, openGap, parse, phaseOf, resume } from './logic.js';
 import { demo, saveDays, saveResume, saveSettings, signIn, signOutNow, startStore } from './store.js';
 
 const FLOW = [[0, 'Pas de règles'], [0.5, 'Spotting'], [1, 'Léger'], [2, 'Moyen'], [3, 'Abondant']];
 const PAIN = ['Aucune', 'Légère', 'Moyenne', 'Forte'];
-const SYMPTOMS = ['Crampes', 'Fatigue', 'Mal de tête', 'Mal de dos', 'Douleurs au coccyx', 'Ballonnements', 'Seins sensibles', 'Acné', 'Fringales', 'Nausées', 'Mauvais sommeil'];
-const MOODS = ['RAS', 'En forme', 'Calme', 'Joie', 'Sensible', 'Irritable', 'Colère', 'Anxiété', 'Tristesse', 'Démotivation'];
+const LIBIDO = ['Nulle', 'Faible', 'Moyenne', 'Élevée'];
+const SYMPTOMS = ['Crampes', 'Fatigue', 'Mal de tête', 'Mal de dos', 'Douleurs au coccyx', 'Ballonnements', 'Seins sensibles', 'Boutons', 'Fringales', 'Nausées', 'Mauvais sommeil'];
+const MOODS = ['RAS', 'En forme', 'Motivée', 'Calme', 'Joie', 'Sensible', 'Irritable', 'Colère', 'Anxiété', 'Tristesse', 'Démotivation'];
 const PHASES = { regles: 'Règles', folliculaire: 'Phase folliculaire', ovulation: 'Ovulation', luteale: 'Phase lutéale', hors: 'Hors règles' };
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -24,7 +25,7 @@ let lastResume = '', noteTimer = null, toastTimer = null;
 
 /* ---------- enregistrement ---------- */
 
-const isEmpty = (e) => e.flow == null && e.pain == null && !e.pill && !(e.moods || []).length && !(e.symptoms || []).length && !(e.note || '').trim();
+const isEmpty = (e) => e.flow == null && e.pain == null && e.libido == null && !e.pill && !(e.moods || []).length && !(e.symptoms || []).length && !(e.note || '').trim();
 
 function toast(text, undo) {
   $('toastText').textContent = text;
@@ -46,7 +47,7 @@ function write(map) {
   pushResume();
 }
 function merged(k, patch) {
-  const e = { date: k, flow: null, pain: null, symptoms: [], moods: [], pill: false, note: '', ...days[k], ...patch, ts: Date.now() };
+  const e = { date: k, flow: null, pain: null, symptoms: [], moods: [], libido: null, pill: false, note: '', ...days[k], ...patch, ts: Date.now() };
   return isEmpty(e) ? null : e;
 }
 function patchDay(k, patch) {
@@ -144,6 +145,7 @@ function renderDay(t) {
   press('pain', (v) => e.pain === +v);
   $('pillBox').hidden = settings.contraception !== 'pilule';
   $('pill').checked = !!e.pill;
+  press('libido', (v) => e.libido === +v);
   press('symptoms', (v) => (e.symptoms || []).includes(v));
   press('mood', (v) => (e.moods || []).includes(v));
   if (document.activeElement !== $('note') || !noteTimer) $('note').value = e.note || '';
@@ -158,8 +160,8 @@ function renderCal(a, t) {
     const k = month + '-' + String(i).padStart(2, '0'), e = days[k];
     const p = f[k];
     const c = e && e.flow >= 1 ? 'b' + e.flow : p === 'regles' ? 'pr' : p === 'ovulation' ? 'pf po' : p === 'fertile' ? 'pf' : e && e.flow === 0.5 ? 'sp' : '';
-    const mark = e && (e.pain || (e.moods || []).length || (e.symptoms || []).length || e.note);
-    const label = i + ' ' + MOIS[m - 1] + (e && e.flow >= 1 ? ', règles' : p === 'regles' ? ', règles estimées' : p === 'ovulation' ? ', ovulation estimée' : p === 'fertile' ? ', période fertile estimée' : e && e.flow === 0.5 ? ', spotting' : '') + (mark ? ', symptômes, humeur ou note' : '');
+    const mark = e && (e.pain || e.libido != null || (e.moods || []).length || (e.symptoms || []).length || e.note);
+    const label = i + ' ' + MOIS[m - 1] + (e && e.flow >= 1 ? ', règles' : p === 'regles' ? ', règles estimées' : p === 'ovulation' ? ', ovulation estimée' : p === 'fertile' ? ', période fertile estimée' : e && e.flow === 0.5 ? ', spotting' : '') + (mark ? ', ressenti ou note' : '');
     h += '<button data-k="' + k + '" class="' + c + (k === t ? ' t' : '') + (mark ? ' m' : '') + '"' + (k > t ? ' disabled' : '') + ' aria-label="' + label + '">' + i + '</button>';
   }
   $('cal').innerHTML = h;
@@ -174,11 +176,12 @@ function renderStats(a, t) {
   $('cycles').innerHTML = list.length
     ? list.map((c) => { const L = Math.min(c.length, 60); return '<div class="row"><span>' + dm(c.start) + '</span><div class="t" style="width:' + (L / mx) * 100 + '%"><i style="width:' + (c.regles / L) * 100 + '%"></i></div><b>' + c.length + ' j</b></div>'; }).join('')
     : '<p class="note">Les durées apparaîtront dès que deux débuts de règles seront notés.</p>';
-  const by = moodsByPhase(days, a, t, settings);
+  const by = moodsByPhase(days, a, t, settings), lib = libidoByPhase(days, a, t, settings);
   $('moods').innerHTML = Object.keys(PHASES).filter((p) => (p === 'hors') === isHormonal(settings) || p === 'regles').map((p) => {
     const g = by[p], top = g ? Object.entries(g.moods).sort((x, y) => y[1] - x[1]).slice(0, 4) : [];
     return '<article class="' + p + '"><h4>' + PHASES[p] + (g ? '<small>' + nb(g.days, 'jour') + (g.days > 1 ? ' notés' : ' noté') + '</small>' : '') + '</h4>'
-      + (top.length ? top.map(([m, n]) => '<div class="row s"><span>' + esc(m) + '</span><div class="t"><i style="width:' + (n / g.days) * 100 + '%"></i></div><b>' + Math.round((n / g.days) * 100) + ' %</b></div>').join('') : '<p class="note">Pas encore d\'humeur notée dans cette phase.</p>') + '</article>';
+      + (top.length ? top.map(([m, n]) => '<div class="row s"><span>' + esc(m) + '</span><div class="t"><i style="width:' + (n / g.days) * 100 + '%"></i></div><b>' + Math.round((n / g.days) * 100) + ' %</b></div>').join('') : '<p class="note">Pas encore d\'humeur notée dans cette phase.</p>')
+      + (lib[p] ? '<p class="lib">Libido en moyenne : <b>' + LIBIDO[Math.round(lib[p].mean)].toLowerCase() + '</b> <small>' + nb(lib[p].days, 'jour') + '</small></p>' : '') + '</article>';
   }).join('');
   const from = addDays(t, -182), count = {};
   for (const k in days) if (k > from && k <= t) for (const s of days[k].symptoms || []) count[s] = (count[s] || 0) + 1;
@@ -217,7 +220,7 @@ function go(k) {
 /* ---------- actions ---------- */
 
 const chips = (id, list) => { $(id).innerHTML = list.map(([v, x]) => '<button type="button" data-v="' + esc(v) + '">' + (id === 'flow' ? '<span class="drops" aria-hidden="true">' + (v >= 1 ? '<i></i>'.repeat(v) : '<i class="' + (v ? 'dot' : 'no') + '"></i>') + '</span>' : '') + esc(x) + '</button>').join(''); };
-chips('flow', FLOW); chips('pain', PAIN.map((x, i) => [i, x])); chips('symptoms', SYMPTOMS.map((x) => [x, x])); chips('mood', MOODS.map((x) => [x, x]));
+chips('flow', FLOW); chips('pain', PAIN.map((x, i) => [i, x])); chips('libido', LIBIDO.map((x, i) => [i, x])); chips('symptoms', SYMPTOMS.map((x) => [x, x])); chips('mood', MOODS.map((x) => [x, x]));
 
 const onChip = (id, fn) => { $(id).onclick = (ev) => { const b = ev.target.closest('button'); if (b) { flushNote(); fn(b.dataset.v, days[sel] || {}); } }; };
 onChip('flow', (v, e) => {
@@ -240,6 +243,7 @@ onChip('mood', (v, e) => { // « RAS » exclut les autres humeurs
   const m = e.moods || [];
   patchDay(sel, { moods: m.includes(v) ? m.filter((x) => x !== v) : v === 'RAS' ? [v] : [...m.filter((x) => x !== 'RAS'), v] });
 });
+onChip('libido', (v, e) => patchDay(sel, { libido: e.libido === +v ? null : +v }));
 $('pill').onchange = () => patchDay(sel, { pill: $('pill').checked });
 onChip('symptoms', (v, e) => { const s = e.symptoms || []; patchDay(sel, { symptoms: s.includes(v) ? s.filter((x) => x !== v) : [...s, v] }); });
 $('note').oninput = () => { clearTimeout(noteTimer); noteTimer = setTimeout(flushNote, 800); };
@@ -294,7 +298,7 @@ const exportJson = () => JSON.stringify({ app: 'mon-cycle', schema: 1, exportedA
 function exportCsv() {
   // Une note qui commence par = + - @ serait lue comme une formule par le tableur.
   const q = (v) => { v = v == null ? '' : String(v); if (/^[=+\-@\t]/.test(v)) v = "'" + v; return /[";\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-  const rows = [['date', 'regles', 'douleur', 'symptomes', 'humeurs', 'pilule_prise', 'note'], ...sorted().map((d) => [d.date, (FLOW.find((f) => f[0] === d.flow) || [])[1], PAIN[d.pain], (d.symptoms || []).join(', '), (d.moods || []).join(', '), d.pill ? 'oui' : '', d.note])];
+  const rows = [['date', 'regles', 'douleur', 'symptomes', 'humeurs', 'libido', 'pilule_prise', 'note'], ...sorted().map((d) => [d.date, (FLOW.find((f) => f[0] === d.flow) || [])[1], PAIN[d.pain], (d.symptoms || []).join(', '), (d.moods || []).join(', '), LIBIDO[d.libido], d.pill ? 'oui' : '', d.note])];
   return '\ufeff' + rows.map((r) => r.map(q).join(';')).join('\n');
 }
 function download(name, data, type) {
@@ -315,7 +319,7 @@ $('impFile').onchange = async () => {
     if (j.app !== 'mon-cycle' || !Array.isArray(j.days)) throw new Error('format');
     for (const d of j.days) {
       if (!d || !isDate(d.date) || d.date > today()) continue;
-      const e = { date: d.date, flow: d.flow === 0.5 ? 0.5 : lvl(d.flow), pain: lvl(d.pain), symptoms: texts(d.symptoms), moods: texts(d.moods), pill: d.pill === true, note: String(d.note || '').slice(0, 1000), ts: Date.now() };
+      const e = { date: d.date, flow: d.flow === 0.5 ? 0.5 : lvl(d.flow), pain: lvl(d.pain), libido: lvl(d.libido), symptoms: texts(d.symptoms), moods: texts(d.moods), pill: d.pill === true, note: String(d.note || '').slice(0, 1000), ts: Date.now() };
       if (!isEmpty(e)) map[d.date] = e;
     }
     const n = Object.keys(map).length;

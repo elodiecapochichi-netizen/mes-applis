@@ -1,7 +1,7 @@
 // flow : null (non noté), 0 (pas de règles), 0.5 (spotting), 1 léger, 2 moyen, 3 abondant.
 // Le spotting ne compte pas comme un jour de règles.
 // Calculs de « Mon cycle », sans dépendance ni accès au DOM.
-// days = { 'AAAA-MM-JJ': { flow, pain, symptoms, moods, note } }
+// days = { 'AAAA-MM-JJ': { flow, pain, symptoms, moods, libido, note } }
 const pad = (n) => String(n).padStart(2, '0');
 export const key = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 export const parse = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -95,6 +95,18 @@ export function moodsByPhase(days, a, today, settings) {
     g.days++;
     for (const m of moods) g.moods[m] = (g.moods[m] || 0) + 1;
   }
+  return out;
+}
+
+// Libido moyenne (0 à 3) par phase, sur les jours où elle est notée.
+export function libidoByPhase(days, a, today, settings) {
+  const out = {};
+  for (const k in days) {
+    if (k > today || days[k].libido == null) continue;
+    const ph = phaseOf(a, k, settings);
+    if (ph) (out[ph] ||= []).push(days[k].libido);
+  }
+  for (const ph in out) out[ph] = { days: out[ph].length, mean: mean(out[ph]) };
   return out;
 }
 

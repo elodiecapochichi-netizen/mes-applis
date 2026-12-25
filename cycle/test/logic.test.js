@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, analyse, diff, forecast, isDate, moodsByPhase, openGap, periods, phaseOf, resume } from '../src/logic.js';
+import { addDays, analyse, diff, forecast, isDate, libidoByPhase, moodsByPhase, openGap, periods, phaseOf, resume } from '../src/logic.js';
 
 const fill = (...ranges) => {
   const d = {};
@@ -100,4 +100,12 @@ test('humeurs par phase, plusieurs par jour', () => {
   const m = moodsByPhase(d, analyse(d, '2026-12-20'), '2026-12-20');
   assert.deepEqual(m.luteale, { days: 2, moods: { Irritable: 2, Sensible: 1 } });
   assert.deepEqual(m.folliculaire, { days: 1, moods: { RAS: 1 } });
+});
+
+test('libido moyenne par phase, « nulle » comprise', () => {
+  const d = fill(['2026-11-01', 5], ['2026-11-29', 5]);
+  d['2026-11-20'] = { flow: null, libido: 0 };
+  d['2026-11-21'] = { flow: null, libido: 1 };
+  d['2026-11-15'] = { flow: null, libido: 3 };
+  assert.deepEqual(libidoByPhase(d, analyse(d, '2026-12-20'), '2026-12-20'), { luteale: { days: 2, mean: 0.5 }, ovulation: { days: 1, mean: 3 } });
 });

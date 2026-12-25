@@ -12,7 +12,7 @@ export function startStore(h) {
     days[b] = { date: b, flow: null, pain: null, symptoms: ['Ballonnements', 'Fringales'], moods: ['Irritable', 'Sensible'], note: '' };
     for (const [n, moods] of [[7, ['En forme']], [10, ['Joie', 'En forme']], [14, ['En forme', 'Calme']], [21, ['Irritable']], [23, ['Tristesse', 'Irritable']]]) {
       const k = addDays(t, n - ago);
-      if (k <= t) days[k] = { date: k, flow: n === 14 && ago === 69 ? 0.5 : null, pain: null, symptoms: [], moods, note: '' };
+      if (k <= t) days[k] = { date: k, flow: n === 14 && ago === 69 ? 0.5 : null, pain: null, symptoms: [], moods, libido: { 7: 1, 10: 2, 14: 3, 21: 1, 23: 0 }[n], note: '' };
     }
   }
   h.onUser({ email: '' });
