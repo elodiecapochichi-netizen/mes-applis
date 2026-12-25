@@ -7,8 +7,10 @@
  * Chaque appel doit présenter la connexion Google de l'appli, et seul le compte propriétaire
  * de ce script obtient une réponse.
  *
- * Propriétés du script attendues : NOTION_TOKEN et FIREBASE_API_KEY.
+ * Propriété du script attendue : NOTION_TOKEN.
  */
+// Identifiant public du projet Firebase (le même que dans src/config.js) : ce n'est pas un secret.
+var FIREBASE_API_KEY = 'AIzaSyDtoir2aOsUn0d93mUBHXpxGRXeGv3_pAI';
 var FUSEAU = 'Europe/Paris';
 var MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
 var MOIS_ACCENTS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -31,7 +33,15 @@ function doPost(e) {
 /** À lancer une fois à la main, dans l'éditeur, pour autoriser le script et vérifier la clé Notion. */
 function tester() {
   Logger.log('Compte autorisé : ' + Session.getEffectiveUser().getEmail());
-  Logger.log(JSON.stringify(lireJour(Utilities.formatDate(new Date(), FUSEAU, 'yyyy-MM-dd'))));
+  try {
+    [0, 1].forEach(function (n) {
+      var date = Utilities.formatDate(new Date(Date.now() + n * 864e5), FUSEAU, 'yyyy-MM-dd'), j = lireJour(date);
+      Logger.log((n ? 'Demain' : 'Aujourd’hui') + ' : ' + (j.trouvee ? 'to-do trouvée, ' + j.lignes.length + ' ligne(s).' : 'pas de page To-do.'));
+    });
+    Logger.log('Notion est bien relié.');
+  } catch (e) {
+    Logger.log('ÉCHEC : ' + ({ reglage_manquant: 'la propriété NOTION_TOKEN est absente ou mal nommée.', cle_notion_refusee: 'Notion refuse la clé, vérifie qu’elle est copiée en entier.' }[e.message] || e.message));
+  }
 }
 
 function repondre(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
@@ -39,7 +49,7 @@ function propriete(nom) { var v = PropertiesService.getScriptProperties().getPro
 
 function verifierIdentite(jeton) {
   if (typeof jeton !== 'string' || !jeton) throw new Error('non_autorise');
-  var r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(propriete('FIREBASE_API_KEY')), {
+  var r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_API_KEY, {
     method: 'post', contentType: 'application/json', payload: JSON.stringify({ idToken: jeton }), muteHttpExceptions: true });
   if (r.getResponseCode() !== 200) throw new Error('non_autorise');
   var u = (JSON.parse(r.getContentText()).users || [])[0];

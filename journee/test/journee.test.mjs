@@ -33,9 +33,9 @@ test('budget : mois périmé, échéances sur 7 jours, valeurs nulles', () => {
 const TODO = (texte, o = {}) => ({ id: o.id || '0'.repeat(32), type: 'to_do', has_children: !!o.enfants, to_do: { checked: !!o.faite, color: 'default', rich_text: (Array.isArray(texte) ? texte : [[texte]]).map(([t, c]) => ({ plain_text: t, annotations: { color: c || 'default' } })) } });
 const PAGE = (id, titre, cree = '2026-12-20T00:00:00Z') => ({ id, url: 'https://app.notion.com/p/' + id, created_time: cree, properties: { title: { type: 'title', title: [{ plain_text: titre }] } } });
 function passerelle({ email = 'moi@test.dev', verifie = true, statutNotion = 200, pages = [], blocs = {} } = {}) {
-  const appels = [], rep = (c, o) => ({ getResponseCode: () => c, getContentText: () => JSON.stringify(o) });
+  const appels = [], journal = [], rep = (c, o) => ({ getResponseCode: () => c, getContentText: () => JSON.stringify(o) });
   const ctx = vm.createContext({
-    Session: { getEffectiveUser: () => ({ getEmail: () => 'moi@test.dev' }) }, Logger: { log() {} }, Utilities: {},
+    Session: { getEffectiveUser: () => ({ getEmail: () => 'moi@test.dev' }) }, Logger: { log: (t) => journal.push(t) }, Utilities: { formatDate: (d) => d.toISOString().slice(0, 10) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (n) => 'secret-' + n }) },
     ContentService: { MimeType: { JSON: 1 }, createTextOutput: (t) => ({ setMimeType: () => JSON.parse(t) }) },
     UrlFetchApp: { fetch(url, o) {
@@ -49,7 +49,7 @@ function passerelle({ email = 'moi@test.dev', verifie = true, statutNotion = 200
     } },
   });
   vm.runInContext(fs.readFileSync(new URL('../passerelle-notion/Code.gs', import.meta.url), 'utf8'), ctx);
-  return { appels, post: (q) => ctx.doPost({ postData: { contents: JSON.stringify(q) } }), ctx };
+  return { appels, journal, post: (q) => ctx.doPost({ postData: { contents: JSON.stringify(q) } }), ctx };
 }
 test('passerelle : refuse sans jeton, mauvais jeton, autre compte, adresse non vérifiée, sans jamais appeler Notion', () => {
   for (const [o, jeton] of [[{}, undefined], [{}, 'faux'], [{ email: 'autre@test.dev' }, 'bon'], [{ verifie: false }, 'bon']]) {
@@ -83,4 +83,8 @@ test('passerelle : coche seulement une case, signale une clé expirée', () => {
   assert.equal(p.post({ action: 'cocher', jeton: 'bon', id: 'a'.repeat(32), faite: true }).ok, true);
   assert.deepEqual(JSON.parse(p.appels.at(-1).o.payload), { to_do: { checked: true } });
   assert.equal(passerelle({ statutNotion: 401 }).post({ action: 'lire', jeton: 'bon', dates: ['2026-12-20'] }).erreur, 'cle_notion_refusee');
+});
+test('passerelle : le test manuel dit clairement ce qui va ou ne va pas', () => {
+  const ok = passerelle(); ok.ctx.tester(); assert.equal(ok.journal.at(-1), 'Notion est bien relié.');
+  const ko = passerelle({ statutNotion: 401 }); ko.ctx.tester(); assert.match(ko.journal.at(-1), /ÉCHEC : Notion refuse la clé/);
 });

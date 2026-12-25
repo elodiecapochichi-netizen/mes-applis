@@ -21,11 +21,11 @@ L'API de Notion demande une clé secrète, qui ne peut pas se trouver dans un si
 
 La page du jour est reconnue à son titre : « To-do » ou « To do », le numéro du jour et le mois. Une ligne contenant du texte rouge est une priorité.
 
-Installation (Firebase doit être prêt) :
+Installation :
 
 1. Sur notion.so/developers/tokens, créer un jeton personnel (*New token*), capacité *Notion API*, expiration 1 an. Le copier : il n'est affiché qu'une fois. Ne le coller dans aucune discussion.
 2. Sur script.google.com, avec le même compte Google que les applis, créer un projet et y coller `Code.gs`.
-3. Paramètres du projet > Propriétés du script : ajouter `NOTION_TOKEN` (le jeton) et `FIREBASE_API_KEY` (la valeur `apiKey` de la configuration Firebase).
+3. Paramètres du projet > Propriétés du script : ajouter `NOTION_TOKEN` (le jeton).
 4. Dans l'éditeur, exécuter `tester` une fois et accepter les autorisations.
 5. Déployer > Nouveau déploiement > Application Web, exécutée en tant que « Moi », accessible à « Tout le monde ». Le script refuse lui-même tout autre compte.
 6. Copier l'adresse finissant par `/exec` dans Ma journée > Réglages.
