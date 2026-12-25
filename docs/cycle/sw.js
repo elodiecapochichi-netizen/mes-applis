@@ -1,5 +1,5 @@
 // L'adresse (origine) est partagée avec les autres applis : ne toucher qu'aux caches « mon-cycle- ».
-const PREFIX = 'mon-cycle-', CACHE = PREFIX + 'bb687f76c6';
+const PREFIX = 'mon-cycle-', CACHE = PREFIX + '65b398957a';
 const FILES = ['./', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest', 'fonts/figtree.woff2', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });

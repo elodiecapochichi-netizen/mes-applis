@@ -123,4 +123,4 @@ h3 small,h4 small{font-size:14px;font-weight:400;color:var(--mute);margin-left:6
 .phases h4{margin:0 0 8px;font-size:17px;color:var(--c)}
 .phases .row+.row{margin-top:6px}.phases .row.s i{background:var(--c)}.phases .note{margin:0}
 .fld{display:grid;gap:4px;font-size:14px;margin-top:14px}.fld select{font-size:16px}
-@media(max-width:374px){.five button,.four button{font-size:12.5px;padding:8px 0}.five{gap:4px}.drops i{width:11px;height:11px}}
+@media(max-width:374px){.five button,.four button{font-size:12px;padding:8px 0;letter-spacing:-.02em}.five{gap:4px}.drops i{width:11px;height:11px}}
