@@ -14,4 +14,5 @@ const fs=require("fs"),h=fs.readFileSync("budget/index.html","utf8"),js=fs.readF
 fs.writeFileSync("dist/site/budget/index.html",h.replace("<!--PWA-->",()=>`<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" href="icons/icon-192.png">\n<link rel="apple-touch-icon" href="icons/icon-192.png">`));
 fs.writeFileSync("dist/budget-claude.html",h.replace("<!--PWA-->\n","").replace(`<script type="module" src="app.js"></script>`,()=>`<script type="module">\n${js}</script>`));'
 for d in dist/site dist/site/budget; do V=$(cat $d/app.js $d/index.html | sha256sum | cut -c1-10); sed -i "s/__VERSION__/$V/" $d/sw.js; done
-rm -rf docs; cp -r dist/site docs; touch docs/.nojekyll
+# docs/ contient aussi les autres applis (docs/cycle/, ...) : ne remplacer que les fichiers de celles-ci
+mkdir -p docs; cp -r dist/site/. docs/; touch docs/.nojekyll
