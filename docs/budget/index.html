@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mon budget</title>
+<meta name="claude:search" content="Appli de budget personnel sur téléphone et ordinateur. Elle affiche ce qu'il reste à dépenser d'ici la fin du mois, permet de noter une dépense en quelques secondes, suit les charges, revenus et enveloppes, et importe les relevés bancaires CSV sans doublon. En-tête bleu pétrole, une couleur et une icône par catégorie, quatre onglets en bas.">
+<meta name="theme-color" content="#0f4250">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a171b);--ink:light-dark(#10252c,#e8f3f5);--mute:light-dark(#51686f,#9db4ba);--line:light-dark(#d5e1e4,#274049);--soft:light-dark(#eaf3f4,#142930);--hero:#0f4250;--go:#c8432f;--goInk:#fff;--ok:light-dark(#157354,#6fe3bd);--bad:light-dark(#b8341f,#ff9c8f);--bar:light-dark(#1f7f95,#55b7cd)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums;padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;background:var(--soft);font-weight:600}
+:focus-visible{outline:3px solid var(--bar);outline-offset:2px}
+input,select{font-size:16px;min-height:44px;width:100%;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg)}
+input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:var(--bar);flex:none}
+label{font-size:14px;color:var(--mute);display:grid;gap:4px}label.c{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;min-height:44px}
+h2{font-size:21px;margin:0;line-height:1.2}h3{font-size:16px;margin:0}p{margin:0}
+.w{max-width:760px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+header{background:var(--hero);color:#f2fafb;padding:calc(18px + env(safe-area-inset-top,0px)) 0 24px}
+header h1{font-size:18px;margin:0;font-weight:600;color:#c4dde3}
+.big{font-size:clamp(46px,15vw,76px);font-weight:800;line-height:1.05;letter-spacing:-.02em;margin:2px 0 4px;overflow-wrap:anywhere}
+.big.neg{color:#ffb0a4}header p{color:#d6e8ec}
+.calc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px;padding-top:14px;border-top:1px solid #ffffff33}
+.calc b{display:block;font-size:19px}.calc span{font-size:14px;color:#c4dde3}
+main{display:grid;gap:30px;padding-top:24px!important}
+section{display:grid;gap:12px}.head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.lien{background:none;padding:0 4px;color:var(--bar)}.go{background:var(--go);color:var(--goInk)}
+.note{color:var(--mute);font-size:14px}
+.saisie{display:grid;gap:12px}
+.mt{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-bottom:3px solid var(--ink)}
+.mt input{border:0;font-size:40px;font-weight:800;min-height:64px;padding:0;background:none;outline-offset:-3px}.mt span{font-size:32px;font-weight:800}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{border:1px solid var(--line);background:var(--bg);padding:0 14px}
+.chips button[aria-pressed=true],.seg button[aria-pressed=true]{background:var(--hero);border-color:var(--hero);color:#fff}
+.cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.cats button{display:grid;justify-items:center;align-content:center;gap:6px;min-height:78px;padding:8px 2px;font-size:14px;background:var(--bg);border:2px solid var(--line);overflow-wrap:anywhere}.cats button[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 16%,var(--bg))}
+.ic{width:34px;height:34px;border-radius:11px;display:grid;place-content:center;flex:none}.ic svg{width:21px;height:21px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ci{display:flex;align-items:center;gap:10px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--bar);font-weight:600}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);width:100%;text-align:left;background:none;border-radius:0;font-weight:400}
+.li b{overflow-wrap:anywhere}.li small{color:var(--mute);font-size:14px;display:block}.li .m{font-weight:600;white-space:nowrap;text-align:right}.plus{color:var(--ok)}
+.li.k{grid-template-columns:auto minmax(0,1fr) auto}.vu b,.vu .m{color:var(--mute)}
+.liste>:last-child{border-bottom:0}.jour{font-size:14px;color:var(--mute);font-weight:600;padding-top:14px}
+.env{display:grid;gap:6px;width:100%;text-align:left;background:none;padding:6px 0;border-radius:8px;font-weight:400}
+.env div{display:flex;justify-content:space-between;gap:10px}.env i{display:block;height:12px;border-radius:6px;background:var(--soft);overflow:hidden}.env i u{display:block;height:100%;background:var(--bar)}.env.trop i u{background:var(--bad)}.env.trop .r{color:var(--bad);font-weight:600}
+.avis{background:light-dark(#fdf0d2,#33290f);border-radius:16px;padding:16px;display:grid;gap:10px}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+nav button{background:none;border-radius:0;min-height:64px;padding:0 2px;font-size:14px;color:var(--mute);display:grid;justify-items:center;align-content:center;gap:3px}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav button[aria-current=page]{color:var(--ink);box-shadow:inset 0 3px var(--go)}
+dialog{border:0;border-radius:20px;padding:20px;width:min(520px,calc(100vw - 24px));max-height:88vh;overflow:auto;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#04141acc}
+dialog form{display:grid;gap:14px}.fin{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}.fin .sup{margin-right:auto;color:var(--bad)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;z-index:9;width:max-content;max-width:calc(100vw - 32px)}#toast button{background:none;text-decoration:underline;color:inherit}
+#login{position:fixed;inset:0;background:var(--hero);color:#fff;display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;text-align:center;z-index:9}#login h1{font-size:36px;margin:0}#login button{background:#fff;color:#0f4250}
+</style>
+</head>
+<body>
+<header><div class="w">
+  <h1 id="hTitre">Reste à dépenser</h1>
+  <div class="big" id="hReste">–</div>
+  <p id="hSous">Chargement de tes données…</p>
+  <div class="calc" id="hCalc" hidden></div>
+</div></header>
+<main class="w">
+  <p class="avis" id="msg" role="status" hidden></p>
+  <div id="v-accueil" style="display:grid;gap:30px">
+    <section>
+      <h2>Noter une dépense</h2>
+      <form class="saisie" id="saisie">
+        <div class="mt"><input id="sMontant" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Montant en euros"><span>€</span></div>
+        <input id="sLabel" maxlength="60" autocomplete="off" placeholder="Où ? (facultatif, ex. Aldi)" aria-label="Où, ou quoi (facultatif)">
+        <div class="cats" id="sCats" role="group" aria-label="Catégorie"></div>
+        <details id="sPlus"><summary>Changer la banque ou la date</summary><div class="saisie"><div class="seg" id="sCpt" role="group" aria-label="Banque"></div><label>Date<input id="sDate" type="date"></label></div></details>
+        <button class="go" type="submit">Enregistrer la dépense</button>
+      </form>
+    </section>
+    <div id="aFaire"></div>
+    <section><div class="head"><h2>Enveloppes du mois</h2><button class="lien" data-a="env">Ajouter</button></div><div id="envs"></div></section>
+    <section><h2>Encore attendu ce mois-ci</h2><div class="liste" id="avenir"></div></section>
+  </div>
+  <div id="v-mois" hidden style="display:grid;gap:30px">
+    <section>
+      <div class="head"><button data-a="moisPrec" aria-label="Mois précédent">‹</button><h2 id="mTitre"></h2><button data-a="moisSuiv" aria-label="Mois suivant">›</button></div>
+      <div id="mBilan"></div><div id="mCats"></div>
+    </section>
+    <section><div class="duo"><label>Rechercher<input id="mCherche" type="search" autocomplete="off" placeholder="commerçant, montant"></label><label>Catégorie<select id="mCat"></select></label></div><div class="liste" id="mOps"></div></section>
+  </div>
+  <div id="v-regulier" hidden style="display:grid;gap:30px">
+    <section><div class="head"><h2>Charges</h2><button class="lien" data-a="charge">Ajouter</button></div><div class="liste" id="rCharges"></div></section>
+    <section><div class="head"><h2>Revenus</h2><button class="lien" data-a="revenu">Ajouter</button></div><div class="liste" id="rRevenus"></div></section>
+  </div>
+  <div id="v-banques" hidden style="display:grid;gap:30px">
+    <section><h2>Mes comptes</h2><div class="liste" id="bComptes"></div></section>
+    <section><h2>Importer un relevé</h2><p class="note">Choisis le fichier CSV téléchargé depuis le site de ta banque. Tu verras un résumé avant d'enregistrer, et les opérations déjà connues seront ignorées.</p><button class="go" data-a="fichier">Choisir un fichier CSV</button><input type="file" id="bFichier" accept=".csv,text/csv,text/plain" hidden></section>
+    <section><h2>Mes données</h2><p class="note" id="bInfo"></p><div class="chips"><button data-a="expJson">Télécharger une sauvegarde</button><button data-a="expCsv">Télécharger pour un tableur</button><button data-a="restaurer">Reprendre une sauvegarde</button></div><input type="file" id="bRestaure" accept=".json,application/json" hidden></section>
+    <section id="bCompte" hidden><p class="note" id="bQui"></p><button data-a="deconnexion">Se déconnecter</button></section>
+  </div>
+</main>
+<nav aria-label="Rubriques">
+  <button data-v="accueil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>Accueil</button>
+  <button data-v="mois"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Opérations</button>
+  <button data-v="regulier"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM4 10h16M8 2v5M16 2v5"/></svg>Régulier</button>
+  <button data-v="banques"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-6 9 6zM5 9v9M10 9v9M14 9v9M19 9v9M3 21h18"/></svg>Banques</button>
+</nav>
+<dialog id="dlg" aria-labelledby="dTitre"><form id="dForm" method="dialog"></form></dialog>
+<div id="toast" role="status" hidden><span></span><button hidden>Annuler</button></div>
+<div id="login" hidden><h1>Mon budget</h1><p>Connecte-toi avec ton compte Google pour retrouver tes données sur ton téléphone et ton ordi.</p><button id="loginBtn">Se connecter avec Google</button></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

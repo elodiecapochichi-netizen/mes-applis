@@ -1,0 +1,40 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import * as L from './logic.js';
+const T = '"Date Opération";"Date Valeur";Libellé;"Libellé Suggéré";Catégorie;"Catégorie Parente";Solde;Commentaire;"Numéro Compte";"Libellé Compte";Solde;Pointage\n';
+const r = (d, l, m, s) => `${d};${d};"${l}";x;"Non catégorisé";y;${m};;001;BoursoBank;${s};Non\n`;
+const csv = T + r('2026-12-24', 'VIR SEPA EMPLOYEUR', '1 700,00', '383.6') + r('2026-12-24', 'CARTE 22/12/26 ALDI CB*1', '-10,00', '383.6') + r('2026-12-24', 'CARTE 22/12/26 ALDI CB*1', '-10,00', '383.6') + r('2026-12-23', 'CARTE 22/12/26 FNAC.COM 4 CB*1', '-5,50', '-200');
+test('nombres', () => { assert.equal(L.nombre('1 000,00'), 1000); assert.equal(L.nombre('-33,94'), -33.94); assert.equal(L.nombre('383.6'), 383.6); assert.equal(L.nombre('1.234,56'), 1234.56); assert.equal(L.nombre('abc'), null); });
+test('relevé Bourso', () => { const x = L.lireReleve(csv, []); assert.equal(x.cpt, 'bourso'); assert.equal(x.ops.length, 4); assert.deepEqual(x.solde, { montant: 383.6, date: '2026-12-24' }); assert.equal(x.ops[1].date, '2026-12-22'); assert.equal(x.ops[1].cat, 'courses'); assert.equal(x.ops[3].label, 'Fnac.com'); });
+test('réimport sans doublon, vraies opérations identiques gardées', () => {
+  const x = L.lireReleve(csv, []), a = L.comparer(x.ops, 'bourso', {}); assert.equal(a.nouvelles.length, 4);
+  const k = Object.fromEntries(a.nouvelles.map((o) => [o.id, o])); assert.equal(Object.keys(k).length, 4);
+  assert.equal(L.comparer(x.ops, 'bourso', k).deja, 4);
+});
+test('saisie manuelle rapprochée une seule fois', () => {
+  const m = { id: 'm1', src: 'main', cpt: 'bourso', date: '2026-12-22', montant: -10, cat: 'loisirs', label: 'Goûter', ts: 1 };
+  const x = L.comparer(L.lireReleve(csv, []).ops, 'bourso', { m1: m }); assert.deepEqual(x.rapprochees, ['m1']);
+  assert.equal(x.nouvelles.filter((o) => o.label === 'Goûter' && o.cat === 'loisirs').length, 1);
+});
+test('règle personnelle prioritaire', () => { assert.equal(L.classer('CARTE 22/12/26 ALDI CB*1', -1, '', [{ mot: 'ALDI', cat: 'maison' }]), 'maison'); });
+test('fichier sans en-tête', () => { const x = L.lireReleve('Compte;1234;25/12/2026\n24/12/2026;PRLV;MUTUELLE XYZ SANTE;-119,00\n23/12/2026;VIR;FRANCE TRAVAIL;1 234,56\n', []); assert.deepEqual(x.ops.map((o) => o.montant), [-119, 1234.56]); assert.equal(x.cpt, null); });
+const base = { ops: {}, soldes: { bourso: { montant: 500, date: '2026-12-24', ts: 100, origine: 'csv' } }, enveloppes: [], jour: '2026-12-25' };
+const p = (o) => ({ id: 'a', type: 'charge', label: 'X', montant: 40, jour: 28, cpt: 'bourso', mot: 'CANAL', ...o });
+test('reste à dépenser', () => {
+  let b = L.bilan({ ...base, postes: { a: p() } }); assert.equal(b.reste, 460); assert.equal(b.jours, 7); assert.deepEqual(b.manquants, ['hello']);
+  b = L.bilan({ ...base, postes: { a: p({ averifier: true }) } }); assert.equal(b.reste, 500);
+  b = L.bilan({ ...base, postes: { a: p({ cpt: 'hello' }) } }); assert.equal(b.reste, 500);
+  b = L.bilan({ ...base, postes: { a: p({ pointe: { '2026-12': 200 } }) } }); assert.equal(b.reste, 460); // coché après le solde
+  b = L.bilan({ ...base, postes: { a: p({ pointe: { '2026-12': 50 } }) } }); assert.equal(b.reste, 500); // déjà dans le solde
+  const o = { id: 'c', src: 'csv', cpt: 'bourso', date: '2026-12-04', montant: -36.99, brut: 'PRLV SEPA CANAL+ FRANCE', label: 'Canal', cat: 'abos' };
+  b = L.bilan({ ...base, ops: { c: o }, postes: { a: p() } }); assert.equal(b.reste, 500); assert.equal(b.charges[0].reel, 36.99);
+});
+test('saisies à la main et solde', () => {
+  const m = (o) => ({ id: 'm', src: 'main', cpt: 'bourso', date: '2026-12-25', montant: -20, cat: 'restos', ts: 300, ...o });
+  assert.equal(L.bilan({ ...base, ops: { m: m() }, postes: {} }).reste, 480);
+  assert.equal(L.bilan({ ...base, ops: { m: m({ date: '2026-12-01' }) }, postes: {} }).reste, 500);
+  const h = { ...base, soldes: { hello: { montant: 100, date: '2026-12-25', ts: 200, origine: 'main' } } };
+  assert.equal(L.bilan({ ...h, ops: { m: m({ cpt: 'hello' }) }, postes: {} }).reste, 80);
+  assert.equal(L.bilan({ ...h, ops: { m: m({ cpt: 'hello', ts: 150 }) }, postes: {} }).reste, 100);
+});
+test('virements internes ignorés', () => { const s = L.resumeMois([{ date: '2026-12-01', cat: 'interne', montant: 100 }, { date: '2026-12-01', cat: 'revenus', montant: 50 }, { date: '2026-12-02', cat: 'courses', montant: -12 }], '2026-12'); assert.equal(s.entrees, 50); assert.equal(s.sorties, 12); });
+test('mois', () => { assert.equal(L.finMois('2027-02'), '2027-02-28'); assert.equal(L.plusMois('2026-12', 1), '2027-01'); });
