@@ -1,5 +1,5 @@
 // Règles de calcul de l'appli budget : aucune dépendance à l'écran ni au stockage.
-// Opération : {id,date,label,montant(signé),cat,cpt,src:'main'|'csv',brut?,dateBanque?,ts}
+// Opération : {id,date,label,montant(signé),cat,cpt,src:'main'|'csv'|'reprise',brut?,dateBanque?,ts}
 // Poste (charge ou revenu régulier) : {id,type,label,montant,jour,cpt,mot,averifier,pointe:{'AAAA-MM':ts}}
 
 export const COMPTES = { bourso: 'BoursoBank', hello: 'Hello Bank' };
@@ -146,13 +146,15 @@ export function lireReleve(texte, regles) {
 // Compare un relevé aux opérations connues : nouvelles, déjà là, et saisies à la main retrouvées
 export function comparer(ops, cpt, connues) {
   const nouvelles = [], rapprochees = []; let deja = 0;
-  const libres = Object.values(connues).filter((o) => o.src === 'main' && o.cpt === cpt);
+  const libres = Object.values(connues).filter((o) => o.src !== 'csv' && o.cpt === cpt);
   for (const { cle, ...o } of [...ops].reverse()) {
     const id = 'c' + empreinte(cpt + '|' + cle);
     if (connues[id]) { deja++; continue; }
     const op = { ...o, id, cpt };
-    const proches = libres.filter((m) => m.montant === o.montant && m.date >= plusJours(o.date, -4) && m.date <= plusJours(o.dateBanque, 1))
-      .sort((a, b) => Math.abs(parseJour(a.date) - parseJour(o.date)) - Math.abs(parseJour(b.date) - parseJour(o.date)));
+    // Une reprise d'une ancienne appli n'a que son mois de sûr, et son montant est parfois arrondi
+    const proches = libres.filter((m) => (m.src === 'reprise' ? m.date.slice(0, 7) === o.date.slice(0, 7) && m.montant * o.montant > 0 && Math.abs(m.montant - o.montant) <= 1
+      : m.montant === o.montant && m.date >= plusJours(o.date, -4) && m.date <= plusJours(o.dateBanque, 1)))
+      .sort((a, b) => Math.abs(a.montant - o.montant) - Math.abs(b.montant - o.montant) || Math.abs(parseJour(a.date) - parseJour(o.date)) - Math.abs(parseJour(b.date) - parseJour(o.date)));
     if (proches[0]) {
       const m = proches[0]; libres.splice(libres.indexOf(m), 1);
       op.cat = m.cat; if (m.label) op.label = m.label; rapprochees.push(m.id);

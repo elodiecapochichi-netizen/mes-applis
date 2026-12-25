@@ -38,3 +38,8 @@ test('saisies à la main et solde', () => {
 });
 test('virements internes ignorés', () => { const s = L.resumeMois([{ date: '2026-12-01', cat: 'interne', montant: 100 }, { date: '2026-12-01', cat: 'revenus', montant: 50 }, { date: '2026-12-02', cat: 'courses', montant: -12 }], '2026-12'); assert.equal(s.entrees, 50); assert.equal(s.sorties, 12); });
 test('mois', () => { assert.equal(L.finMois('2027-02'), '2027-02-28'); assert.equal(L.plusMois('2026-12', 1), '2027-01'); });
+test('reprise : rapprochée sur le mois, sans toucher au solde', () => {
+  const m = { id: 'r1', src: 'reprise', cpt: 'bourso', date: '2026-12-01', montant: -10.4, cat: 'loisirs', label: 'Sortie', ts: 9e15 };
+  const x = L.comparer(L.lireReleve(csv, []).ops, 'bourso', { r1: m }); assert.deepEqual(x.rapprochees, ['r1']);
+  const b = L.bilan({ ops: { r1: m }, postes: {}, soldes: { bourso: { montant: 100, date: '2026-12-01', ts: 1 } }, enveloppes: [], jour: '2026-12-05' }); assert.equal(b.total, 100);
+});

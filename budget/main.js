@@ -69,7 +69,7 @@ function rendreCats() {
   $('sCats').innerHTML = l.map(([k, n]) => `<button type="button" data-cat="${k}" aria-pressed="${k === cat}" style="--c:${couleur(k)}">${icone(k)}${esc(COURTS[k] || n)}</button>`).join('') + (toutesCats ? '' : '<button type="button" data-a="toutesCats"><span class="ic" style="background:var(--mute)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Autre</button>');
   $('sCpt').innerHTML = boutons(Object.entries(COMPTES), cpt, 'cpt');
 }
-const ligneOp = (o) => `<button class="li k" data-op="${esc(o.id)}">${icone(o.cat)}<span><b>${esc(o.label || catNom(o.cat))}</b><small>${esc(catNom(o.cat))} · ${esc(COMPTES[o.cpt] || '')}${o.src === 'main' ? ' · saisie' : ''}</small></span><span class="m${o.montant > 0 ? ' plus' : ''}">${o.montant > 0 ? '+' : ''}${eur(o.montant)}</span></button>`;
+const ligneOp = (o) => `<button class="li k" data-op="${esc(o.id)}">${icone(o.cat)}<span><b>${esc(o.label || catNom(o.cat))}</b><small>${esc(catNom(o.cat))} · ${esc(COMPTES[o.cpt] || '')}${o.src === 'main' ? ' · saisie' : o.src === 'reprise' ? ' · repris, jour inconnu' : ''}</small></span><span class="m${o.montant > 0 ? ' plus' : ''}">${o.montant > 0 ? '+' : ''}${eur(o.montant)}</span></button>`;
 const quand = (p) => (p.jour ? 'le ' + (p.jour === 1 ? '1er' : p.jour) : 'date à préciser');
 function lignePoste(p, coche) {
   const st = p.averifier ? 'à confirmer' : p.vu ? (p.type === 'revenu' ? 'reçu' : 'passé') : quand(p);
@@ -135,11 +135,11 @@ const val = (i) => $(i).value.trim();
 function ouvrirOp(o) {
   const mot = motCle(o), pareil = Object.values(D[OPS]).filter((x) => x.id !== o.id && mot && motCle(x) === mot && Math.sign(x.montant) === Math.sign(o.montant));
   ouvrir('Modifier l\'opération', `${o.brut ? `<p class="note">Libellé de la banque : ${esc(o.brut)}</p>` : ''}<label>Nom<input id="dLabel" maxlength="60" value="${esc(o.label)}"></label><label>Catégorie<select id="dCat">${optCats(o.cat)}</select></label>
-    ${o.src === 'main' ? `<div class="duo"><label>Montant (€)<input id="dMontant" inputmode="decimal" value="${saisi(Math.abs(o.montant))}"></label><label>Date<input id="dDate" type="date" value="${o.date}"></label><label>Banque<select id="dCpt">${optCpt(o.cpt)}</select></label></div>` : `<p>${eur(o.montant)}, le ${jourCourt(o.date)}</p>`}
+    ${o.src !== 'csv' ? `<div class="duo"><label>Montant (€)<input id="dMontant" inputmode="decimal" value="${saisi(Math.abs(o.montant))}"></label><label>Date<input id="dDate" type="date" value="${o.date}"></label><label>Banque<select id="dCpt">${optCpt(o.cpt)}</select></label></div>` : `<p>${eur(o.montant)}, le ${jourCourt(o.date)}</p>`}
     ${mot ? `<label class="c"><input type="checkbox" id="dTous"${o.cat === 'aclasser' ? ' checked' : ''}>Même catégorie pour ce commerçant, ${pareil.length ? `y compris ses ${pareil.length} autre${pareil.length > 1 ? 's' : ''} opération${pareil.length > 1 ? 's' : ''}` : 'à chaque import'}</label>` : ''}`,
   () => {
     const n = { ...o, label: val('dLabel'), cat: val('dCat') };
-    if (o.src === 'main') { const m = nombre(val('dMontant')); if (!m || !val('dDate')) return 'Indique un montant et une date.'; Object.assign(n, { montant: Math.sign(o.montant) * Math.abs(m), date: val('dDate'), cpt: val('dCpt') }); }
+    if (o.src !== 'csv') { const m = nombre(val('dMontant')); if (!m || !val('dDate')) return 'Indique un montant et une date.'; Object.assign(n, { montant: Math.sign(o.montant) * Math.abs(m), date: val('dDate'), cpt: val('dCpt') }); }
     const a = [[OPS, o.id, n]];
     if (mot && $('dTous').checked) { a.push(metaA('regles', [...regles().filter((r) => r.mot !== mot), { mot, cat: n.cat }])); for (const x of pareil) a.push([OPS, x.id, { ...x, cat: n.cat }]); }
     const u = sauver(a); if (u) toast('Modification enregistrée', u);
