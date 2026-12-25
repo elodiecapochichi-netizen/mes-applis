@@ -16,7 +16,7 @@ export function startStore(h) {
     }
   }
   h.onUser({ email: '' });
-  h.onSettings({ contraception: 'aucune' });
+  h.onSettings({ contraception: 'aucune' }, true);
   h.onDays(days, true);
 }
 export const saveDays = async () => {};

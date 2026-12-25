@@ -131,7 +131,8 @@ export function forecast(a, today, days = {}, settings = {}) {
   return out;
 }
 
-// Résumé lu par « Ma journée » (users/{uid}/resume/cycle) : dates et durées seulement.
+// Résumé lu par « Ma journée » (users/{uid}/resume/cycle) : dates, durées et
+// « hormonal » (ovulation et phases non estimables). Ni symptômes, ni humeurs, ni notes.
 export function resume(days, today, settings) {
   const a = analyse(days, today, settings);
   return {
@@ -142,5 +143,6 @@ export function resume(days, today, settings) {
     dureeRegles: a.last ? a.periodLen : null,
     reglesEnCours: a.ongoing,
     prochainDebut: a.lost ? null : a.next,
+    hormonal: isHormonal(settings),
   };
 }
