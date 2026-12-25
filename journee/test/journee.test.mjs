@@ -132,3 +132,17 @@ test('passerelle : une source en panne n’empêche pas les autres et ne divulgu
   assert.deepEqual(r.erreurs, { agenda: 'indisponible' }); assert.ok(r.jours[0].notion); assert.deepEqual(r.mails, []);
   assert.equal(passerelle().post({ action: 'lire', jeton: 'bon', dates: ['x'] }).erreur, 'date_invalide');
 });
+
+test('budget : part dépensée pour la jauge, absente sans montant', () => {
+  const r = (o) => L.resumeBudget({ mois: '2026-12', aVenir: [], alertes: [], ...o }, '2026-12-10');
+  assert.equal(r({ reste: 300, depenseMois: 700 }).part, 0.7);
+  assert.equal(r({ reste: -20, depenseMois: 700 }).part, 1);
+  assert.equal(r({ reste: 300 }).part, null);
+});
+
+test('alcool : les sept derniers jours, du plus ancien à aujourd’hui', () => {
+  const s = L.resumeAlcool({ '2026-12-10': { drank: false, drinks: [] }, '2026-12-08': { drank: true, drinks: [] } }, '2026-12-10').sept;
+  assert.equal(s.length, 7);
+  assert.deepEqual(s.map((x) => x.bu), [null, null, null, null, true, null, false]);
+  assert.equal(s[6].jour, 'jeudi');
+});

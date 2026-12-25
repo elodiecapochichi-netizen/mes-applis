@@ -13,7 +13,7 @@ const s = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
 
 /** Tout vient de l'appli Suivi alcool. Si aujourd'hui n'y est pas encore noté, la série s'arrête à hier. */
 export function resumeAlcool(jours, auj) {
-  if (!Object.keys(jours).length) return { vide: true, serie: 0, aujourdhui: null, boissons: [], semaine: null };
+  if (!Object.keys(jours).length) return { vide: true, serie: 0, aujourdhui: null, boissons: [], semaine: null, sept: [] };
   let k = jours[auj] && jours[auj].drank != null ? auj : plus(auj, -1);
   let serie = 0;
   while (jours[k] && jours[k].drank === false) { serie++; k = plus(k, -1); }
@@ -24,7 +24,8 @@ export function resumeAlcool(jours, auj) {
     semaine.notes++;
     if (j.drank) { semaine.avec++; for (const b of j.drinks || []) semaine.standard += (b.cl || 0) * (b.abv || 0) * 0.008; } // 10 g d'alcool pur
   }
-  return { vide: false, serie, aujourdhui: e.drank ?? null, boissons: e.drank ? (e.drinks || []).map(nomBoisson) : [], semaine };
+  const sept = [6, 5, 4, 3, 2, 1, 0].map((n) => { const c = plus(auj, -n); return { jour: JOURS[lire(c).getDay()], bu: jours[c]?.drank ?? null }; });
+  return { vide: false, sept, serie, aujourdhui: e.drank ?? null, boissons: e.drank ? (e.drinks || []).map(nomBoisson) : [], semaine };
 }
 const NOMS = { blanc: 'vin blanc', rouge: 'vin rouge', rose: 'rosé', bulles: 'champagne', biere: 'bière', rhum: 'rhum', fort: 'alcool fort', cocktail: 'cocktail', autre: 'autre' };
 export const nombre = (n) => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
@@ -66,7 +67,9 @@ export function resumeBudget(r, auj) {
   const alertes = perime ? [] : (Array.isArray(r.alertes) ? r.alertes : []).filter((x) => x && x.texte);
   const banques = { bourso: 'Bourso', hello: 'Hello Bank' };
   const manque = (Array.isArray(r.comptesManquants) ? r.comptesManquants : []).map((x) => banques[x] || x).join(' et ');
-  return { perime, manque, reste: r.reste, restants, parJour: r.reste > 0 ? r.reste / restants : 0, aVenir, alertes };
+  // part déjà dépensée de ce qui est dépensé ou encore disponible (budgetMois ne couvre que les enveloppes)
+  const part = typeof r.depenseMois === 'number' && r.depenseMois > 0 ? (r.reste > 0 ? r.depenseMois / (r.depenseMois + r.reste) : 1) : null;
+  return { perime, manque, part, depense: r.depenseMois, reste: r.reste, restants, parJour: r.reste > 0 ? r.reste / restants : 0, aVenir, alertes };
 }
 
 export function quand(k, auj) {

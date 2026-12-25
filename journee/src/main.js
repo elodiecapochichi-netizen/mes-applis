@@ -14,37 +14,53 @@ function message(t) { $('msg').textContent = t || ''; $('msg').hidden = !t; }
 
 function rendre() {
   const a = auj(), n = nomJour(a);
-  $('jour').textContent = n.jour; $('date').textContent = n.date;
+  $('jour').textContent = n.jour; [$('quantieme').textContent, $('mois').textContent] = n.date.split(' ');
   $('apercu').hidden = !demo;
-  rendreTuiles(a); rendreTaches(); rendreAlcool(a); rendreBudget(a);
+  rendreCases(a); rendreTaches(); rendreBudget(a);
 }
-
-function rendreTuiles(a) {
-  const tuile = (id, nom, gros, petit) => { $(id).innerHTML = '<svg class="objet" viewBox="0 0 48 48" aria-hidden="true">' + DEGRADES + OBJETS[id] + '</svg>' + nom + (gros ? '<strong' + (gros.length > 8 ? ' class="long"' : '') + '>' + esc(gros) + '</strong>' : '') + '<span class="' + (gros ? '' : 'rien') + '">' + esc(petit) + '</span>'; };
-  const b = resumeBudget(d.budget, a), al = resumeAlcool(d.alcool, a);
-  if (!b) tuile('tBudget', 'Budget', '', d.budget ? 'Solde à renseigner' : 'Pas encore de données');
-  else if (b.perime) tuile('tBudget', 'Budget', '', 'Nouveau mois à ouvrir');
-  else tuile('tBudget', 'Budget', euros(b.reste), b.manque ? 'sans ' + b.manque : b.reste < 0 ? 'dépassement' : 'reste ce mois');
-  if (al.vide) tuile('tAlcool', 'Alcool', '', 'Pas encore de données');
-  else if (al.aujourdhui) tuile('tAlcool', 'Alcool', '', al.boissons.join(', ') || 'Tu as bu aujourd’hui');
-  else tuile('tAlcool', 'Alcool', jours(al.serie), 'sans alcool');
-  rendreCycle(resumeCycle(d.cycle, a));
-}
-
-// Petits objets en relief : pièce de monnaie et verre.
-const OBJETS = {
-  tBudget: '<circle cx="24" cy="27" r="18" fill="#a86a00"/><circle cx="24" cy="23" r="18" fill="url(#or)"/><circle cx="24" cy="23" r="13" fill="none" stroke="#b87a08" stroke-width="2"/><path d="M29 17.500a7 7 0 1 0 0 11M16.500 21.500h9M16.500 25h8" fill="none" stroke="#8a5600" stroke-width="2.600" stroke-linecap="round"/><ellipse cx="17" cy="13" rx="6" ry="3" fill="#fff" opacity=".7" transform="rotate(-35 17 13)"/>',
-  tAlcool: '<path d="M13 5h22c2 12-2 20-11 20S11 17 13 5Z" fill="#fff" opacity=".6"/><path d="M12.700 12h22.600c-.300 8-4.300 12-11.300 12s-11-4-11.300-12Z" fill="url(#vin)"/><path d="M24 25v13" stroke="#fff" stroke-width="3.500"/><ellipse cx="24" cy="40" rx="10" ry="3.500" fill="#fff"/><path d="M16 8c-.500 6 .500 10 3 13" fill="none" stroke="#fff" stroke-width="2.500" stroke-linecap="round" opacity=".85"/>',
-};
-const DEGRADES = '<defs><radialGradient id="or" cx=".35" cy=".25"><stop stop-color="#fff3b8"/><stop offset=".5" stop-color="#ffd23f"/><stop offset="1" stop-color="#eda212"/></radialGradient><linearGradient id="vin" x2="1" y2="1"><stop stop-color="#e8386a"/><stop offset="1" stop-color="#8f0f3a"/></linearGradient></defs>';
 
 const jours = (n) => n + ' jour' + (n > 1 ? 's' : '');
-function rendreCycle(c) {
-  if (!c) { $('tCycle').innerHTML = 'Cycle<span class="rien">' + (d.cycle && d.cycle.dernierDebut ? 'À mettre à jour' : 'Pas encore de données') + '</span>'; return; }
-  const estimee = c.phase === 'folliculaire' || c.phase === 'ovulation' || c.phase === 'luteale';
-  $('tCycle').innerHTML = '<div class="duo"><div>Cycle, jour ' + c.jour + '<strong>' + esc(c.phase ? PHASES[c.phase] : 'Jour ' + c.jour) + '</strong><span>' + (estimee ? 'phase estimée' : '') + '</span></div>'
-    + '<div>' + (c.avant < 0 ? 'Règles attendues' : 'Prochaines règles') + '<strong>' + (c.avant > 0 ? 'dans ' + c.avant + ' j' : c.avant === 0 ? 'aujourd’hui' : 'il y a ' + -c.avant + ' j') + '</strong></div></div>'
-    + (c.bande ? '<div class="bande" aria-hidden="true">' + c.bande.map(([p, n]) => '<i class="' + p + '" style="flex:' + n + '"></i>').join('') + '<b style="left:' + c.position * 100 + '%"></b></div>' : '');
+const rien = (nom, texte) => nom + '<span class="rien">' + esc(texte) + '</span>';
+const fort = (t) => '<strong' + (t.length > 7 ? ' class="long"' : '') + '>' + esc(t) + '</strong>';
+// Arc de cercle : de et a vont de 0 à 1 sur l'étendue de la jauge (en degrés, 0 = en haut).
+function arc(r, de, a, couleur, ep, debut = 0, etendue = 360, bout = 'butt') {
+  const pt = (t) => { const x = ((debut + etendue * t - 90) * Math.PI) / 180; return (50 + r * Math.cos(x)).toFixed(2) + ' ' + (50 + r * Math.sin(x)).toFixed(2); };
+  const m = (de + a) / 2; // passe par le milieu : un anneau complet reste dessinable
+  return '<path d="M' + pt(de) + 'A' + r + ' ' + r + ' 0 0 1 ' + pt(m) + 'A' + r + ' ' + r + ' 0 0 1 ' + pt(a) + '" fill="none" stroke="' + couleur + '" stroke-width="' + ep + '" stroke-linecap="' + bout + '"/>';
+}
+const bille = (r, t, debut = 0, etendue = 360) => { const x = ((debut + etendue * t - 90) * Math.PI) / 180, cx = 50 + r * Math.cos(x), cy = 50 + r * Math.sin(x); return '<circle cx="' + cx + '" cy="' + cy + '" r="8.5" fill="#fff" stroke="#00000026"/><circle cx="' + (cx - 2.5) + '" cy="' + (cy - 3) + '" r="3" fill="#dfe5f7"/>'; };
+const COULEURS = { regles: '#ee3358', folliculaire: '#b9cbff', ovulation: '#141c4d', luteale: '#ffbf1f' };
+
+function rendreCases(a) {
+  const b = resumeBudget(d.budget, a), al = resumeAlcool(d.alcool, a), c = resumeCycle(d.cycle, a);
+  if (!b) $('tBudget').innerHTML = rien('Budget', d.budget ? 'Solde à renseigner' : 'Pas encore de données');
+  else if (b.perime) $('tBudget').innerHTML = rien('Budget', 'Nouveau mois à ouvrir');
+  else {
+    const g = (de, x, k) => arc(43, de, x, k, 10, -110, 220, 'round');
+    $('tBudget').innerHTML = 'Budget<div class="graphe jauge"><svg viewBox="0 2 100 66" aria-hidden="true">' + g(0, 1, 'var(--piste)') + (b.reste < 0 ? g(0, 1, 'var(--jRouge)') : b.part ? g(0, b.part, 'var(--jBudget)') : '') + '</svg><div' + (b.reste < 0 ? ' class="negatif"' : '') + '>' + fort(euros(b.reste)) + '<span>' + esc(b.manque ? 'sans ' + b.manque : b.reste < 0 ? 'dépassement' : 'reste ce mois') + '</span></div></div>'
+      + (b.part ? '<span>' + esc(euros(b.depense)) + ' dépensés</span>' : '');
+  }
+  if (!c) $('tCycle').innerHTML = rien('Cycle', d.cycle && d.cycle.dernierDebut ? 'À mettre à jour' : 'Pas encore de données');
+  else {
+    let t = 0; const total = c.bande ? c.bande.reduce((x, [, n]) => x + n, 0) : 0;
+    const anneau = c.bande ? c.bande.map(([p, n]) => arc(41, t / total + 0.004, (t += n) / total - 0.004, COULEURS[p], 12)).join('') : arc(41, 0, 0.9999, 'var(--piste)', 12) + arc(41, 0, c.position * 0.9999, COULEURS.regles, 12);
+    $('tCycle').innerHTML = 'Cycle, jour ' + c.jour + '<div class="graphe"><svg viewBox="0 0 100 100" aria-hidden="true">' + anneau + bille(41, c.position) + '</svg><div>'
+      + (c.avant === 0 ? fort('Jour J') + '<span>règles prévues</span>' : fort(Math.abs(c.avant) + ' j') + '<span>' + (c.avant > 0 ? 'avant règles' : 'de retard') + '</span>') + '</div></div>'
+      + '<span>' + (c.phase ? '<strong class="long">' + esc(PHASES[c.phase].replace('Phase f', 'F').replace('Phase l', 'L')) + '</strong><br>' + (['folliculaire', 'ovulation', 'luteale'].includes(c.phase) ? 'phase estimée' : '') : '') + '</span>';
+  }
+  if (al.vide) $('tAlcool').innerHTML = '<span class="pleine">Alcool</span><span class="pleine">Pas encore de données</span>';
+  else {
+    const std = al.semaine.standard ? '. Sur 7 jours : ' + nombre(al.semaine.standard) + ' verres standard' : '';
+    $('tAlcool').innerHTML = '<span>Alcool' + fort(' ' + jours(al.serie)).replace('<strong', '<br><strong') + '<br>sans alcool</span>'
+      + '<span class="semaine">' + al.sept.map((x) => '<span><i class="' + (x.bu === null ? 'vide' : x.bu ? 'avec' : 'sans') + '" role="img" aria-label="' + x.jour + ' : ' + (x.bu === null ? 'non noté' : x.bu ? 'avec alcool' : 'sans alcool') + '"></i>' + x.jour[0].toUpperCase() + '</span>').join('') + '</span>'
+      + '<span class="pleine">Aujourd’hui : ' + esc(al.aujourdhui === null ? 'pas encore noté' : al.aujourdhui ? al.boissons.join(', ') || 'quantités à préciser' : 'rien bu') + esc(std) + '</span>';
+  }
+  const jour = d.taches[a] || {}, relie = demo || !!d.reglages.passerelle, r = rangerTaches((jour.notion && jour.notion.lignes) || []);
+  const suivant = (jour.agenda || []).filter((x) => !x.journee && x.debut > Date.now())[0], encours = (jour.agenda || []).find((x) => x.journee || x.fin > Date.now());
+  const ev = suivant || encours;
+  $('cRdv').innerHTML = !relie ? rien('Agenda', 'À relier dans Réglages') : !jour.agenda ? rien('Agenda', charge ? 'Chargement…' : 'Indisponible') : !ev ? rien('Agenda', 'Plus rien de prévu') : (suivant ? 'Prochain rendez-vous' : 'En ce moment') + fort(horaire(ev, a)) + '<span class="titre">' + esc(ev.titre) + '</span>';
+  $('cTaches').innerHTML = '<div class="graphe petit"><svg viewBox="0 0 100 100" aria-hidden="true">' + arc(42, 0, 0.9999, 'var(--piste)', 13) + (r.faites ? arc(42, 0, (r.faites / r.total) * 0.9999, 'var(--jTaches)', 13, 0, 360, 'round') : '') + '</svg><div><strong>' + (r.total ? r.total - r.faites : '–') + '</strong></div></div>à faire';
+  $('cMails').innerHTML = '<div class="graphe petit"><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="8" y="22" width="84" height="60" rx="14" fill="#fff"/><path d="M13 32l37 28 37-28" fill="none" stroke="#a06be0" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span><b>' + (d.mails ? d.mails.length : '–') + '</b> mail' + (d.mails && d.mails.length < 2 ? '' : 's') + '</span>';
 }
 
 const ligne = (l) => {
@@ -64,23 +80,11 @@ function rendreTaches() {
   const r = rangerTaches((n && n.lignes) || []), agenda = t.agenda || [];
   const bilan = [resteAFaire(r), agenda.length ? agenda.length + ' rendez-vous' : '', mails.length ? mails.length + ' mail' + (mails.length > 1 ? 's' : '') + ' à traiter' : ''].filter(Boolean).join(', ');
   $('etat').textContent = [bilan || (charge ? 'Chargement…' : erreurs.length ? '' : 'Rien de prévu.'), ...erreurs].filter(Boolean).join('. ').replace(/\.\. /g, '. ');
-  const groupe = (nom, titre, corps) => (corps ? '<h3 class="g ' + nom + '">' + titre + '</h3><ul class="lignes">' + corps + '</ul>' : '');
-  $('liste').innerHTML = (r.priorites.length ? '<div class="prio"><h3>' + (r.priorites.length > 1 ? r.priorites.length + ' priorités' : 'Priorité') + '</h3><ul class="lignes">' + r.priorites.map(ligne).join('') + '</ul></div>' : '')
-    + groupe('agenda', 'Agenda', agenda.map((x) => '<li class="' + (!demain && x.fin < Date.now() ? 'passe' : '') + '"><a class="rdv" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/r/day/' + date.split('-').map(Number).join('/') + '"><time>' + esc(horaire(x, date)) + '</time><span>' + esc(x.titre) + (x.lieu ? '<small>' + esc(x.lieu) + '</small>' : '') + '</span></a></li>').join(''))
-    + groupe('notion', 'Notion', r.autres.map(ligne).join('') || (n && !n.trouvee ? '<li><span class="txt">Pas de page « To-do » pour ' + (demain ? 'demain' : 'aujourd’hui') + '.</span></li>' : ''))
-    + groupe('mails', 'Mails à traiter', mails.map((x) => '<li><a class="mail" target="_blank" rel="noopener" href="' + esc(lienSur(x.lien, /^https:\/\/mail\.google\.com\//) || 'https://mail.google.com/') + '"><span>' + esc(x.sujet) + '<small>' + esc(x.de) + (x.suivi ? ', suivi' : '') + '</small></span></a></li>').join(''));
-}
-
-/** Lecture seule : la consommation se note dans l'appli Suivi alcool. */
-function rendreAlcool(a) {
-  const r = resumeAlcool(d.alcool, a);
-  $('alcool').hidden = r.vide;
-  if (r.vide) return;
-  const rang = (nom, val) => '<div class="dep"><span>' + nom + '</span><b>' + esc(val) + '</b></div>', s = r.semaine;
-  $('alcoolListe').innerHTML = rang('Aujourd’hui', r.aujourdhui === null ? 'pas encore noté' : r.aujourdhui ? r.boissons.join(', ') || 'quantités à préciser' : 'rien bu')
-    + rang('7 derniers jours', s.avec ? jours(s.avec) + ' avec alcool' : 'aucun jour avec alcool')
-    + (s.standard ? rang('Verres standard sur 7 jours', nombre(s.standard)) : '')
-    + '<p class="pied"><a href="../">Ouvrir Suivi alcool</a></p>';
+  const groupe = (nom, id, titre, corps) => (corps ? '<section class="bloc ' + nom + '" id="' + id + '"><h3>' + titre + '</h3><ul class="lignes">' + corps + '</ul></section>' : '');
+  $('liste').innerHTML = (r.priorites.length ? '<section class="bloc prio"><h3>' + (r.priorites.length > 1 ? r.priorites.length + ' priorités' : 'Priorité') + '</h3><ul class="lignes">' + r.priorites.map(ligne).join('') + '</ul></section>' : '')
+    + groupe('agenda', 'gAgenda', 'Agenda', agenda.map((x) => '<li class="' + (!demain && x.fin < Date.now() ? 'passe' : '') + '"><a class="rdv" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/r/day/' + date.split('-').map(Number).join('/') + '"><time>' + esc(horaire(x, date)) + '</time><span>' + esc(x.titre) + (x.lieu ? '<small>' + esc(x.lieu) + '</small>' : '') + '</span></a></li>').join(''))
+    + groupe('notion', 'gNotion', 'Notion', r.autres.map(ligne).join('') || (n && !n.trouvee ? '<li><span class="txt">Pas de page « To-do » pour ' + (demain ? 'demain' : 'aujourd’hui') + '.</span></li>' : ''))
+    + groupe('b-mails', 'gMails', 'Mails à traiter', mails.map((x) => '<li><a class="mail" target="_blank" rel="noopener" href="' + esc(lienSur(x.lien, /^https:\/\/mail\.google\.com\//) || 'https://mail.google.com/') + '"><span>' + esc(x.sujet) + '<small>' + esc(x.de) + (x.suivi ? ', suivi' : '') + '</small></span></a></li>').join(''));
 }
 
 function rendreBudget(a) {
@@ -105,12 +109,12 @@ async function actualiser() {
       const t = { notion: j.notion || avant.notion || null, agenda: j.agenda || avant.agenda || null, majLe: Date.now() };
       d.taches[j.date] = t; b.garderTaches(j.date, t).catch(() => {}); // copie pour l'affichage hors ligne
     }
-  } catch (e) { erreurs = [e.message]; } finally { charge = false; rendreTaches(); }
+  } catch (e) { erreurs = [e.message]; } finally { charge = false; rendre(); }
 }
 
 $('liste').onchange = async (ev) => {
   const id = ev.target.dataset.id, date = dateVue(), b = base, faite = ev.target.checked;
-  const poser = (v) => { const t = d.taches[date]; if (!t || !t.notion) return; d.taches[date] = { ...t, notion: { ...t.notion, lignes: t.notion.lignes.map((l) => (l.id === id ? { ...l, faite: v } : l)) } }; rendreTaches(); };
+  const poser = (v) => { const t = d.taches[date]; if (!t || !t.notion) return; d.taches[date] = { ...t, notion: { ...t.notion, lignes: t.notion.lignes.map((l) => (l.id === id ? { ...l, faite: v } : l)) } }; rendre(); };
   poser(faite); message('');
   $('liste').querySelector('[data-id="' + CSS.escape(id) + '"]')?.focus();
   if (demo) return;
@@ -141,9 +145,16 @@ document.addEventListener('click', (ev) => {
 
 $('palettes').onclick = (ev) => { // comparaison des styles, en aperçu seulement
   const b = ev.target.closest('button'); if (!b) return;
-  document.documentElement.dataset.palette = b.dataset.p;
+  document.documentElement.dataset.style = b.dataset.p;
   for (const x of $('palettes').children) x.setAttribute('aria-pressed', x === b);
 };
+
+// Les cases Agenda, À faire et Mails renvoient à la liste du jour.
+document.querySelector('.panneau').addEventListener('click', (ev) => {
+  const l = ev.target.closest('a[href^="#"]'); if (!l) return;
+  ev.preventDefault(); if (demain) vue(false);
+  (document.querySelector(l.getAttribute('href')) || $('todo')).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+});
 
 let jourAffiche = auj();
 document.addEventListener('visibilitychange', () => {
@@ -160,8 +171,8 @@ else demarrer({
   alcool(o) { d.alcool = o; if (!demo) rendre(); },
   budget(o) { d.budget = o; if (!demo) rendre(); },
   cycle(o) { d.cycle = o; if (!demo) rendre(); },
-  taches(o) { if (demo || charge) return; d.taches = { ...d.taches, ...o }; rendreTaches(); },
-  reglages(o) { const avant = d.reglages.passerelle; d.reglages = o; $('url').value = o.passerelle || ''; rendreTaches(); if (o.passerelle && o.passerelle !== avant) actualiser(); },
+  taches(o) { if (demo || charge) return; d.taches = { ...d.taches, ...o }; rendre(); },
+  reglages(o) { const avant = d.reglages.passerelle; d.reglages = o; $('url').value = o.passerelle || ''; rendre(); if (o.passerelle && o.passerelle !== avant) actualiser(); },
   erreur(nom) { message('Impossible de charger une partie de tes données (' + nom + ').'); },
 });
 if ('serviceWorker' in navigator && !window.__APERCU__) navigator.serviceWorker.register('sw.js').catch(() => {});

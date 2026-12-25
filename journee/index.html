@@ -14,16 +14,18 @@
 <header>
   <div class="w">
     <p class="apercu" id="apercu" hidden>Aperçu avec des données inventées</p>
-    <h1><span id="jour"></span> <b id="date"></b></h1>
-    <nav class="tuiles" aria-label="Mes applis">
-      <a class="tuile budget" id="tBudget" href="../budget/"></a>
-      <a class="tuile alcool" id="tAlcool" href="../"></a>
-      <a class="tuile cycle" id="tCycle" href="../cycle/"></a>
-    </nav>
+    <div class="panneau">
+      <div class="case date"><h1><span id="jour"></span><b id="quantieme"></b><span id="mois"></span></h1></div>
+      <a class="case rdvs" id="cRdv" href="#gAgenda"></a>
+      <a class="case cycle" id="tCycle" href="../cycle/"></a>
+      <a class="case budget" id="tBudget" href="../budget/"></a>
+      <div class="duo"><a class="case taches" id="cTaches" href="#todo"></a><a class="case mails" id="cMails" href="#gMails"></a></div>
+      <a class="case alcool" id="tAlcool" href="../"></a>
+    </div>
   </div>
 </header>
 <main class="w">
-  <div class="palettes" id="palettes" role="group" aria-label="Comparer les couleurs" hidden><button data-p="bleu" aria-pressed="true">Bleu vif</button><button data-p="violet" aria-pressed="false">Violet et corail</button><button data-p="clair" aria-pressed="false">Clair</button></div>
+  <div class="palettes" id="palettes" role="group" aria-label="Comparer les styles" hidden><button data-p="colore" aria-pressed="true">Coloré</button><button data-p="nuit" aria-pressed="false">Nuit</button><button data-p="clair" aria-pressed="false">Clair</button></div>
   <p class="msg" id="msg" role="status" hidden></p>
   <section id="todo">
     <div class="tete">
@@ -34,7 +36,6 @@
     <div id="liste"></div>
     <div class="pied"><a id="lienNotion" target="_blank" rel="noopener" hidden>Ouvrir dans Notion</a><button class="nu" id="actualiser">Actualiser</button></div>
   </section>
-  <section id="alcool" hidden><h2>Alcool</h2><div id="alcoolListe"></div></section>
   <section id="budget" hidden><h2>Budget, 7 prochains jours</h2><div id="budgetListe"></div></section>
   <details id="reglages">
     <summary>Réglages</summary>
@@ -49,7 +50,7 @@
   </details>
 </main>
 <div class="login" id="login" hidden>
-  <h1>Ma journée</h1>
+  <h2>Ma journée</h2>
   <p id="loginTxt">Connecte-toi avec le même compte Google que tes autres applis.</p>
   <button id="entrer">Se connecter avec Google</button>
   <button class="nu" id="voir">Voir un aperçu</button>

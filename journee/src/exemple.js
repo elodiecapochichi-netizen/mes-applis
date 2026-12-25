@@ -14,7 +14,7 @@ export function exemple(auj) {
       [dem]: { notion: { trouvee: true, lignes: [t('h', 'Marché'), t('i', 'Appeler Mamie', true)] }, agenda: [{ titre: 'Yoga', lieu: '', debut: a(dem, 18), fin: a(dem, 19) }] },
     },
     mails: [{ de: 'Centre de formation', sujet: 'Questionnaire à remplir avant le 5 janvier', lien: '', suivi: true }, { de: 'Assurance', sujet: 'Votre attestation est disponible', lien: '', suivi: false }],
-    budget: { mois: auj.slice(0, 7), reste: 312, aVenir: [{ libelle: 'Abonnement téléphone', montant: 15.99, date: dem }, { libelle: 'Assurance', montant: 42, date: plus(auj, 4) }], alertes: [] },
+    budget: { mois: auj.slice(0, 7), reste: 312, depenseMois: 688, aVenir: [{ libelle: 'Abonnement téléphone', montant: 15.99, date: dem }, { libelle: 'Assurance', montant: 42, date: plus(auj, 4) }], alertes: [] },
     cycle: { dernierDebut: plus(auj, -18), dernierJourRegles: plus(auj, -14), dureeCycle: 28, dureeRegles: 5, reglesEnCours: false, hormonal: false, prochainDebut: plus(auj, 10) },
     alcool,
   };
