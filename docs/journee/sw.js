@@ -1,4 +1,4 @@
-const PREFIXE = 'journee-', CACHE = PREFIXE + '3d347fdd26';
+const PREFIXE = 'journee-', CACHE = PREFIXE + '615cb16f89';
 const FILES = ['./', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 // Ne supprime que ses propres anciennes versions : les autres applis partagent la même adresse de site.

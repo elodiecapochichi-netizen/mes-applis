@@ -1,0 +1,41 @@
+name: Appli Android
+on:
+  push:
+    paths: ['android/**', 'journee/src/**', '.github/workflows/android.yml']
+permissions:
+  contents: write # dépôt des résultats dans une version brouillon, non publique
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.10.2' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: gradle -p android assembleDebug assembleRelease --console=plain
+      - run: npm ci && npm install --no-save playwright-core@1.56
+      - run: |
+          curl -sSLf -o /tmp/json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+          TZ=Europe/Paris node android/test/comparer.mjs /tmp/json.jar
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: ./android/test/essai.sh
+      # Appli non signée (la clé de signature n'est jamais dans ce dépôt public) et captures de l'essai
+      - if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          tar czf captures.tgz android/captures
+          gh release delete essai-android --yes || true
+          gh release create essai-android --draft --title "Essai Android" --notes "${{ github.sha }}" android/app/build/outputs/apk/release/*.apk captures.tgz

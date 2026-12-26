@@ -1,0 +1,34 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'app.majournee'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'app.majournee'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+    buildFeatures { buildConfig true }
+    buildTypes {
+        // Identifiants publics du projet Firebase, les mêmes que dans src/config.js.
+        release {
+            minifyEnabled false
+            buildConfigField 'String', 'SITE', '"https://elodiecapochichi-netizen.github.io/mes-applis/"'
+            buildConfigField 'String', 'JETONS', '"https://securetoken.googleapis.com/v1/token?key=AIzaSyDtoir2aOsUn0d93mUBHXpxGRXeGv3_pAI"'
+            buildConfigField 'String', 'BASE', '"https://firestore.googleapis.com/v1/projects/mes-applis-c6786/databases/(default)/documents/"'
+            buildConfigField 'String', 'PASSERELLE', '"https://script.google.com/macros/s/"'
+        }
+        // Version de test : tout pointe vers les émulateurs Firebase de la machine de test.
+        debug {
+            applicationIdSuffix '.essai'
+            buildConfigField 'String', 'SITE', '"http://localhost:5055/"'
+            buildConfigField 'String', 'JETONS', '"http://localhost:9099/securetoken.googleapis.com/v1/token?key=demo"'
+            buildConfigField 'String', 'BASE', '"http://localhost:8080/v1/projects/demo-applis/databases/(default)/documents/"'
+            buildConfigField 'String', 'PASSERELLE', '"http://localhost:5055/passerelle"'
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { checkReleaseBuilds false }
+}
