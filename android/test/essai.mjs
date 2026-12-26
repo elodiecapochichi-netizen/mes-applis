@@ -74,6 +74,7 @@ async function navigateur(etat) {
 const prefs = () => sh(`run-as ${PAQUET} cat shared_prefs/majournee.xml 2>/dev/null || true`).replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 
 try {
+  sh('settings put global hide_error_dialogs 1'); // l'écran d'accueil simulé est parfois lent à répondre
   sh('appwidget grantbind --package ' + PAQUET + ' --user 0');
   await widget('1-widget-avant-connexion', 370, 280);
 
@@ -110,7 +111,7 @@ try {
   sh('cmd uimode night yes'); sh('am force-stop ' + PAQUET); ouvrir(); await jusqua('toujours connecté après fermeture', () => page("document.getElementById('login').hidden && /10 j/.test(document.getElementById('tCycle').textContent)")); await pause(1500); capture('8-appli-sombre'); sh('cmd uimode night no');
 
   // appli fermée : le widget se met à jour seul
-  sh('input keyevent HOME'); await widget('tmp', 370, 280);
+  await widget('tmp', 370, 280);
   await put('resume/budget', { app: 'budget', schema: 1, mois: auj.slice(0, 7), reste: -40, depenseMois: 1040, aVenir: [], alertes: [] });
   await put('alcool/' + auj, { date: auj, drank: true, drinks: [], ts: 2 });
   tacheFaite = true; const avant = appels;
