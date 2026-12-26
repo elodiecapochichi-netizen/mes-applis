@@ -103,6 +103,8 @@ try {
   await jusqua('données transmises au widget', () => /Dentiste/.test(prefs()));
   assert.doesNotMatch(prefs(), /rouge","qty|"drinks"/);
   await pause(4000); assert.match(await page("document.querySelector('.panneau').textContent"), /Dentiste/); capture('4-appli');
+  console.log('affichage', await page("document.visibilityState + ' ' + document.hasFocus() + ' ' + document.querySelector('.panneau').textContent.slice(0, 60) + ' ' + document.getElementById('etat').textContent"), await page("new Promise((r) => { const t = performance.now(); requestAnimationFrame(() => r('image en ' + Math.round(performance.now() - t) + ' ms')); setTimeout(() => r('aucune image'), 3000); })"));
+  await pause(3000); capture('4b-appli'); await pause(8000); capture('4c-appli'); sh('input swipe 500 1500 500 1400'); await pause(2000); capture('4d-appli');
 
   await widget('5-widget-4x3', 370, 280); await widget('6-widget-4x2', 350, 170); await widget('7-widget-petit', 300, 230);
   sh('cmd uimode night yes'); sh('am force-stop ' + PAQUET); ouvrir(); await jusqua('toujours connecté après fermeture', () => page("document.getElementById('login').hidden && /10 j/.test(document.getElementById('tCycle').textContent)")); await pause(1500); capture('8-appli-sombre'); sh('cmd uimode night no');
