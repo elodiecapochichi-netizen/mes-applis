@@ -19,7 +19,7 @@ public class Widget extends AppWidgetProvider {
         Synchro.maintenant(c);
     }
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { dessiner(c, m, id); }
-    @Override public void onDisabled(Context c) { Synchro.arreter(c); }
+    @Override public void onDisabled(Context c) { if (!pose(c)) Synchro.arreter(c); }
 
     static boolean pose(Context c) { return ids(c).length > 0; }
     private static int[] ids(Context c) { return AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c, Widget.class)); }

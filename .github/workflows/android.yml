@@ -3,7 +3,7 @@ on:
   push:
     paths: ['android/**', '.github/workflows/android.yml']
 permissions:
-  contents: read
+  contents: write # dépôt des résultats dans une version brouillon, non publique
 jobs:
   construire:
     runs-on: ubuntu-latest
@@ -17,9 +17,6 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: gradle -p android assembleDebug assembleRelease --console=plain
-      # Non signée : la clé de signature n'est jamais dans ce dépôt public.
-      - uses: actions/upload-artifact@v4
-        with: { name: appli-non-signee, path: android/app/build/outputs/apk/release/*.apk }
       - run: npm ci
       - run: |
           curl -sSLf -o /tmp/json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
@@ -35,6 +32,10 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: ./android/test/essai.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: captures, path: android/captures }
+      # Appli non signée (la clé de signature n'est jamais dans ce dépôt public) et captures de l'essai
+      - if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          tar czf captures.tgz android/captures
+          gh release delete essai-android --yes || true
+          gh release create essai-android --draft --title "Essai Android" --notes "${{ github.sha }}" android/app/build/outputs/apk/release/*.apk captures.tgz

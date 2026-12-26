@@ -38,6 +38,7 @@ public class Synchro extends JobService {
         fil = new Thread(() -> {
             try { synchroniser(this); } catch (Exception e) { Log.w("MaJournee", "Synchronisation reportée : " + e.getMessage()); }
             Widget.actualiser(this); // même sans réseau, la date et le prochain rendez-vous avancent
+            if (Widget.pose(this)) programmer(this); // la mise à jour régulière reprend même si le téléphone l'avait annulée
             jobFinished(p, false);
         });
         fil.start();

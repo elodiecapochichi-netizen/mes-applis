@@ -91,7 +91,7 @@ try {
   await put('resume/budget', { app: 'budget', schema: 1, mois: auj.slice(0, 7), reste: -40, depenseMois: 1040, aVenir: [], alertes: [] });
   await put('alcool/' + auj, { date: auj, drank: true, drinks: [], ts: 2 });
   tacheFaite = true; const avant = appels;
-  sh(`cmd jobscheduler run -f ${PAQUET} 1`);
+  await jusqua('mise à jour régulière programmée', () => { try { sh(`cmd jobscheduler run -f ${PAQUET} 1`); return true; } catch (e) { return false; } }, 15);
   await jusqua('mise à jour en arrière-plan', () => appels > avant && /"reste":-40/.test(prefs()) && new RegExp('"' + auj + '":true').test(prefs()));
   await pause(2000); capture('9-widget-actualise-seul');
 
