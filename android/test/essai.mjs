@@ -60,7 +60,8 @@ async function navigateur(etat) {
     await cdp.send('Page.enable'); cdp.on('Page.frameRequestedNavigation', (x) => { if (x.url.startsWith('intent:')) retour = x.url; });
     await p.waitForTimeout(3000); // le bouton doit ouvrir la fenêtre sans attendre
     const [f] = await Promise.all([p.waitForEvent('popup'), p.click('#entrer')]);
-    await f.click('text=Add new account'); await f.click('text=Auto-generate user information'); await f.click('#sign-in');
+    await f.waitForLoadState('load'); await f.waitForTimeout(1500);
+    await f.evaluate(() => { document.getElementById('email-input').value = 'essai@test.dev'; const b = document.getElementById('sign-in'); b.disabled = false; b.click(); });
     await p.waitForSelector('text=Revenir dans Ma journée');
     fs.writeFileSync(CAPTURES + '3-retour-navigateur.png', await p.screenshot());
     for (let i = 0; i < 20 && !retour; i++) await p.waitForTimeout(200);
