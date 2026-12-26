@@ -1,7 +1,7 @@
 name: Appli Android
 on:
   push:
-    paths: ['android/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'journee/src/**', '.github/workflows/android.yml']
 permissions:
   contents: write # dépôt des résultats dans une version brouillon, non publique
 jobs:
@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: gradle -p android assembleDebug assembleRelease --console=plain
-      - run: npm ci
+      - run: npm ci && npm install --no-save playwright-core@1.56
       - run: |
           curl -sSLf -o /tmp/json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
           TZ=Europe/Paris node android/test/comparer.mjs /tmp/json.jar

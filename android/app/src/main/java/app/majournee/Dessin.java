@@ -14,7 +14,7 @@ import android.text.TextUtils;
 
 /** Dessine le widget : panneau bleu nuit et cases en relief, comme dans l'appli. Toutes les mesures sont en dp. */
 final class Dessin {
-    static final float MARGE = 6, ECART = 6, HAUT = 215; // au-delà de HAUT, on ajoute la liste
+    static final float MARGE = 6, ECART = 6, HAUT = 240; // au-delà de HAUT, on ajoute la liste
     private static final int BLANC = 0xFFFFFFFF, DOUX = 0xFFC3CAEE, PISTE = 0x2EFFFFFF, ROUGE = 0xFFFF7A8D, VERT = 0xFF3FE5B0;
     private static final int[] PHASES = {0xFFEE3358, 0xFFB9CBFF, 0xFF141C4D, 0xFFFFBF1F};
     private static Typeface figtree;
@@ -189,7 +189,7 @@ final class Dessin {
             texte(d.total < 0 ? "Notion n’est pas encore relié" : d.total == 0 ? "Rien de noté" : "Tout est fait", x, r.top + 39, 14, 600, DOUX, Paint.Align.LEFT, l);
             return;
         }
-        int places = Math.max(1, (int) ((r.height() - 28) / 19)), n = d.aFaire.size();
+        int places = Math.max(1, (int) ((r.height() - 24) / 19)), n = d.aFaire.size();
         for (int i = 0; i < Math.min(places, n); i++) {
             float base = r.top + 39 + i * 19;
             if (i == places - 1 && n > places) { texte("et " + (n - i) + " autres", x + 15, base, 13, 600, DOUX, Paint.Align.LEFT, l - 15); break; }

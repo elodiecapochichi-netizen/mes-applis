@@ -215,7 +215,7 @@ else demarrer({
   alcool(o) { recu.add('alcool'); d.alcool = o; if (!demo) rendre(); },
   budget(o) { recu.add('budget'); d.budget = o; if (!demo) rendre(); },
   cycle(o) { recu.add('cycle'); d.cycle = o; if (!demo) rendre(); },
-  taches(o) { recu.add('to-do'); if (demo || charge) return; d.taches = { ...d.taches, ...o }; rendre(); },
+  taches(o) { recu.add('to-do'); if (demo) return; d.taches = charge ? { ...o, ...d.taches } : { ...d.taches, ...o }; rendre(); },
   reglages(o) { recu.add('réglages'); const avant = d.reglages.passerelle; d.reglages = o; $('url').value = o.passerelle || ''; rendre(); if (o.passerelle && o.passerelle !== avant) actualiser(); },
   erreurConnexion() { $('loginTxt').textContent = 'La connexion n’a pas abouti. Réessaie.'; },
   erreur(nom) { message('Impossible de charger une partie de tes données (' + nom + ').'); },

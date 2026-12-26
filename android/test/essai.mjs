@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { chromium } from 'playwright-core';
 import * as L from '../../journee/src/logic.js';
 
 const PAQUET = 'app.majournee.essai', SITE = process.argv[2], CAPTURES = 'android/captures/';
@@ -50,6 +51,25 @@ async function page(js) {
   if (x.result.exceptionDetails) throw new Error(JSON.stringify(x.result.exceptionDetails.exception || x.result.exceptionDetails));
   return x.result.result.value;
 }
+/** Joue la connexion dans un vrai navigateur, avec la fenêtre Google de l'émulateur, et renvoie l'adresse de retour vers l'appli. */
+async function navigateur(etat) {
+  const b = await chromium.launch({ channel: 'chrome' }), p = await b.newPage();
+  try {
+    await p.goto(`http://localhost:5055/journee/?appli=${etat}&paquet=${PAQUET}`);
+    const cdp = await p.context().newCDPSession(p); let retour = '';
+    await cdp.send('Page.enable'); cdp.on('Page.frameRequestedNavigation', (x) => { if (x.url.startsWith('intent:')) retour = x.url; });
+    await p.waitForTimeout(3000); // le bouton doit ouvrir la fenêtre sans attendre
+    const [f] = await Promise.all([p.waitForEvent('popup'), p.click('#entrer')]);
+    await f.click('text=Add new account'); await f.click('text=Auto-generate user information'); await f.click('#sign-in');
+    await p.waitForSelector('text=Revenir dans Ma journée');
+    fs.writeFileSync(CAPTURES + '3-retour-navigateur.png', await p.screenshot());
+    for (let i = 0; i < 20 && !retour; i++) await p.waitForTimeout(200);
+    if (!retour) { await p.click('#entrer'); await p.waitForTimeout(1000); }
+    console.log('retour :', retour.slice(0, 60), retour.slice(-60));
+    assert.ok(retour.endsWith(`#Intent;scheme=majournee;package=${PAQUET};end`));
+    return retour.replace(/^intent:/, 'majournee:').replace(/#Intent.*$/, '');
+  } finally { await b.close(); }
+}
 const prefs = () => sh(`run-as ${PAQUET} cat shared_prefs/majournee.xml 2>/dev/null || true`).replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 
 try {
@@ -62,12 +82,12 @@ try {
 
   // la connexion part dans le navigateur, avec un numéro à usage unique
   const demander = async () => { await page("document.getElementById('entrer').click()"); await pause(2500); return prefs().match(/name="attente">([\w-]+)</)[1]; };
-  const revenir = (etat) => sh(`am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'majournee://connexion?etat=${etat}&jeton=${encodeURIComponent(JSON.stringify({ sub: 'essai', email: 'essai@test.dev', email_verified: true }))}' ${PAQUET}`);
+  const revenir = (etat, adresse) => sh(`am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d '${adresse || 'majournee://connexion?etat=' + etat + '&jeton=x'}' ${PAQUET}`);
   await demander(); capture('3-navigateur');
   const ecran = sh('dumpsys activity activities | grep -m3 -E "ResumedActivity|topResumed"'); console.log(ecran); assert.doesNotMatch(ecran, /MainActivity/);
   revenir('A'.repeat(32)); await pause(3000);
   assert.equal(await page("document.getElementById('login').hidden"), false); console.log('ok : retour de connexion non demandé refusé');
-  revenir(await demander());
+  const etat = await demander(); revenir(etat, await navigateur(etat));
   await jusqua('connecté', () => page("document.getElementById('login').hidden"));
 
   await jusqua('session transmise au widget', () => /"uid":"/.test(prefs()));
@@ -81,7 +101,7 @@ try {
   await jusqua('données affichées', () => page("/Dentiste/.test(document.querySelector('.panneau').textContent) && /10 j/.test(document.getElementById('tCycle').textContent) && /4 jours/.test(document.getElementById('tAlcool').textContent)"));
   await jusqua('données transmises au widget', () => /Dentiste/.test(prefs()));
   assert.doesNotMatch(prefs(), /rouge","qty|"drinks"/);
-  await pause(1500); capture('4-appli');
+  await pause(4000); assert.match(await page("document.querySelector('.panneau').textContent"), /Dentiste/); capture('4-appli');
 
   await widget('5-widget-4x3', 370, 280); await widget('6-widget-4x2', 350, 170); await widget('7-widget-petit', 300, 230);
   sh('cmd uimode night yes'); sh('am force-stop ' + PAQUET); ouvrir(); await jusqua('toujours connecté après fermeture', () => page("document.getElementById('login').hidden && /10 j/.test(document.getElementById('tCycle').textContent)")); await pause(1500); capture('8-appli-sombre'); sh('cmd uimode night no');
