@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:usesCleartextTraffic="true">
+        <!-- Écran d'accueil factice : pose le widget pour le photographier pendant les tests -->
+        <activity android:name=".EssaiWidget" android:exported="true" />
+    </application>
+</manifest>

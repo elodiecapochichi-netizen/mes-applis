@@ -1,5 +1,5 @@
 import { cle, plus, nomJour, euros, resumeAlcool, resumeCycle, resumeBudget, rangerTaches, resteAFaire, quand, horaire, nombre, PHASES } from './logic.js';
-import { configuree, demarrer, connexion, deconnexion } from './store.js';
+import { configuree, demarrer, connexion, deconnexion, jetonGoogle, natif } from './store.js';
 import { appeler, adresseValide, MESSAGES } from './notion.js';
 import { exemple } from './exemple.js';
 
@@ -7,6 +7,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const auj = () => cle(new Date());
 const vide = () => ({ taches: {}, budget: null, cycle: null, alcool: {}, mails: null, reglages: {} });
+let recu = new Set(); // sources déjà lues au moins une fois
 let d = vide(), base = null, demo = false, demain = false, charge = false, erreurs = [];
 
 const dateVue = () => (demain ? plus(auj(), 1) : auj());
@@ -16,7 +17,20 @@ function rendre() {
   const a = auj(), n = nomJour(a);
   $('jour').textContent = n.jour; [$('quantieme').textContent, $('mois').textContent] = n.date.split(' ');
   $('apercu').hidden = !demo;
-  rendreCases(a); rendreTaches(); rendreBudget(a);
+  rendreCases(a); rendreTaches(); rendreBudget(a); alimenterWidget();
+}
+
+// Appli Android : le widget reçoit les dernières données, puis se met à jour seul. De l'alcool, il ne reçoit que bu ou non.
+let envoi = 0;
+function alimenterWidget() {
+  clearTimeout(envoi);
+  if (!natif || demo || !base || recu.size < 5) return; // jamais de données partielles
+  envoi = setTimeout(() => {
+    if (!base) return;
+    const t = d.taches, jours = Object.fromEntries([auj(), plus(auj(), 1)].filter((k) => t[k]).map((k) => [k, { notion: t[k].notion || null, agenda: t[k].agenda || null }]));
+    const alcool = Object.fromEntries(Object.entries(d.alcool).filter(([, x]) => x.drank != null).map(([k, x]) => [k, x.drank]));
+    natif.donnees(JSON.stringify({ session: { ...base.session(), passerelle: d.reglages.passerelle || '' }, etat: { budget: d.budget, cycle: d.cycle, alcool, jours, mails: d.mails ? d.mails.length : null } }));
+  }, 600);
 }
 
 const jours = (n) => n + ' jour' + (n > 1 ? 's' : '');
@@ -177,16 +191,33 @@ document.addEventListener('visibilitychange', () => {
   rendre(); actualiser();
 });
 
+// Page ouverte dans le navigateur par l'appli Android, le temps de choisir son compte Google.
+function connexionPourAppli(etat, paquet) {
+  demarrer(null); $('login').hidden = false; $('voir').hidden = true;
+  $('loginTxt').textContent = 'Choisis le même compte Google que tes autres applis. Tu reviendras ensuite dans l’appli.';
+  $('entrer').onclick = async () => {
+    try {
+      const retour = 'intent://connexion?etat=' + etat + '&jeton=' + encodeURIComponent(await jetonGoogle()) + '#Intent;scheme=majournee;package=' + paquet + ';end';
+      $('loginTxt').textContent = 'C’est bon. Touche le bouton pour revenir dans l’appli.';
+      $('entrer').textContent = 'Revenir dans Ma journée'; $('entrer').onclick = () => { location.href = retour; };
+      location.href = retour;
+    } catch (e) { $('loginTxt').textContent = 'La connexion n’a pas abouti. Réessaie.'; }
+  };
+}
+
 rendre();
-if (new URLSearchParams(location.search).has('apercu') || window.__APERCU__) apercu();
+const params = new URLSearchParams(location.search), etatAppli = params.get('appli') || '';
+if (!natif && /^[\w-]{32}$/.test(etatAppli)) connexionPourAppli(etatAppli, params.get('paquet') === 'app.majournee.essai' ? 'app.majournee.essai' : 'app.majournee');
+else if (params.has('apercu') || window.__APERCU__) apercu();
 else if (!configuree) { $('login').hidden = false; $('entrer').hidden = true; $('loginTxt').textContent = 'L’appli n’est pas encore reliée à ton stockage. Tu peux déjà voir à quoi elle ressemble.'; }
 else demarrer({
-  utilisateur(u, b) { base = b; demo = false; d = vide(); erreurs = []; $('login').hidden = !!u; $('sortir').hidden = !u; $('reglages').hidden = false; $('qui').textContent = u ? 'Connectée avec ' + u.email : ''; rendre(); },
-  alcool(o) { d.alcool = o; if (!demo) rendre(); },
-  budget(o) { d.budget = o; if (!demo) rendre(); },
-  cycle(o) { d.cycle = o; if (!demo) rendre(); },
-  taches(o) { if (demo || charge) return; d.taches = { ...d.taches, ...o }; rendre(); },
-  reglages(o) { const avant = d.reglages.passerelle; d.reglages = o; $('url').value = o.passerelle || ''; rendre(); if (o.passerelle && o.passerelle !== avant) actualiser(); },
+  utilisateur(u, b) { base = b; demo = false; recu = new Set(); d = vide(); erreurs = []; $('login').hidden = !!u; $('sortir').hidden = !u; $('reglages').hidden = false; $('qui').textContent = u ? 'Connectée avec ' + u.email : ''; rendre(); },
+  alcool(o) { recu.add('alcool'); d.alcool = o; if (!demo) rendre(); },
+  budget(o) { recu.add('budget'); d.budget = o; if (!demo) rendre(); },
+  cycle(o) { recu.add('cycle'); d.cycle = o; if (!demo) rendre(); },
+  taches(o) { recu.add('to-do'); if (demo || charge) return; d.taches = { ...d.taches, ...o }; rendre(); },
+  reglages(o) { recu.add('réglages'); const avant = d.reglages.passerelle; d.reglages = o; $('url').value = o.passerelle || ''; rendre(); if (o.passerelle && o.passerelle !== avant) actualiser(); },
+  erreurConnexion() { $('loginTxt').textContent = 'La connexion n’a pas abouti. Réessaie.'; },
   erreur(nom) { message('Impossible de charger une partie de tes données (' + nom + ').'); },
 });
 if ('serviceWorker' in navigator && !window.__APERCU__) navigator.serviceWorker.register('sw.js').catch(() => {});
